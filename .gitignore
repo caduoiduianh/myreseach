@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+build/
+*.log
+.env
+.env.local
+
+# Dữ liệu giải đấu và hạ tầng
+team_data/
+wireguard/
+mongo_data/
+
+# Các file tạm của Python
+__pycache__/
+*.py[cod]
+*$py.class
