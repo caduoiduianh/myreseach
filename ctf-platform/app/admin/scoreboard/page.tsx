@@ -1,59 +1,41 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 import { AdminSidebar } from "@/components/admin/sidebar"
-import { Trophy, RefreshCw, Medal, Award, Crown } from "lucide-react"
+import { Trophy, RefreshCw, Globe, Server, Code, Activity, ChevronDown, ChevronUp, Download, Shield, Swords } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 
-type TeamScore = {
-  team: string
-  score: number
-  rank: number
+type ServiceStatus = {
+  web: boolean
+  crypto: boolean
+  reverse: boolean
 }
 
-export default function AdminScoreboardPage() {
-  const [scores, setScores] = useState<TeamScore[]>([])
+type TeamScore = {
+  _id: string
+  name: string
+  score: number
+  serviceStatus?: ServiceStatus
+}
+
+export default function ScoreboardPage() {
+  const [teams, setTeams] = useState<TeamScore[]>([])
   const [loading, setLoading] = useState(true)
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
-  const router = useRouter()
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const response = await fetch("/api/admin/check-auth")
-        if (!response.ok) {
-          router.push("/admin/login")
-        }
-      } catch (error) {
-        router.push("/admin/login")
-      }
-    }
-
-    checkAuth()
-  }, [router])
+  const [expandedTeam, setExpandedTeam] = useState<string | null>(null)
 
   const fetchScores = async () => {
-    setLoading(true)
     try {
-      const response = await fetch("/api/scoreboard")
-      const data = await response.json()
-
+      const response = await fetch("/api/admin/teams", { cache: "no-store" })
       if (response.ok) {
-        // Sort by score (highest first) and add rank
-        const sortedScores = data.scores
-          .sort((a: TeamScore, b: TeamScore) => b.score - a.score)
-          .map((team: TeamScore, index: number) => ({
-            ...team,
-            rank: index + 1,
-          }))
-
-        setScores(sortedScores)
-        setLastUpdated(new Date())
+        const data = await response.json()
+        if (data.success) {
+          const sortedTeams = data.teams.sort((a: TeamScore, b: TeamScore) => b.score - a.score)
+          setTeams(sortedTeams)
+        }
       }
     } catch (error) {
-      console.error("Failed to fetch scoreboard", error)
+      console.error("Error fetching scoreboard:", error)
     } finally {
       setLoading(false)
     }
@@ -61,160 +43,158 @@ export default function AdminScoreboardPage() {
 
   useEffect(() => {
     fetchScores()
-
-    // Set up auto-refresh every 30 seconds
-    const intervalId = setInterval(fetchScores, 30000)
-
-    return () => clearInterval(intervalId)
+    const interval = setInterval(fetchScores, 1000) 
+    return () => clearInterval(interval)
   }, [])
 
-  const getRowClass = (rank: number) => {
-    if (rank === 1) return "bg-yellow-900/20 border-yellow-500"
-    if (rank === 2) return "bg-gray-500/10 border-gray-400"
-    if (rank === 3) return "bg-amber-800/10 border-amber-700"
-    return "border-gray-700"
+  const toggleExpand = (teamId: string) => {
+    if (expandedTeam === teamId) {
+      setExpandedTeam(null)
+    } else {
+      setExpandedTeam(teamId)
+    }
   }
 
-  const getRankIcon = (rank: number) => {
-    if (rank === 1) return <Crown className="h-5 w-5 text-yellow-400" />
-    if (rank === 2) return <Medal className="h-5 w-5 text-gray-300" />
-    if (rank === 3) return <Award className="h-5 w-5 text-amber-600" />
-    return <span className="text-gray-400">#{rank}</span>
-  }
+  const totalTeams = teams.length
+  const leadingScore = teams.length > 0 ? teams[0].score : 0
+  const totalServicesUp = teams.reduce((acc, team) => {
+     if (!team.serviceStatus) return acc;
+     return acc + (team.serviceStatus.web ? 1 : 0) + (team.serviceStatus.crypto ? 1 : 0) + (team.serviceStatus.reverse ? 1 : 0)
+  }, 0)
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
+    <div className="min-h-screen bg-gray-900 text-white flex">
       <AdminSidebar />
 
-      <div className="md:pl-64 flex flex-col flex-1">
+      <div className="md:pl-64 flex-1 flex flex-col">
         <main className="flex-1 p-6">
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <h1 className="text-3xl font-bold text-purple-400">Competition Scoreboard</h1>
-              <p className="text-gray-400 mt-1">Real-time competition standings</p>
+          
+          <div className="mb-8">
+             <div className="flex justify-between items-end mb-6">
+                <div>
+                   <h1 className="text-3xl font-bold text-white flex items-center gap-2">
+                     <Trophy className="h-8 w-8 text-yellow-500" /> Live Scoreboard
+                   </h1>
+                   <p className="text-gray-400 text-sm mt-1 flex items-center gap-2">
+                      <Activity className="h-3 w-3 text-green-500 animate-pulse" />
+                      Last updated: {new Date().toLocaleTimeString()}
+                   </p>
+                </div>
+             </div>
+
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Card className="bg-gray-800 border-gray-700">
+                  <CardContent className="p-4 flex items-center justify-between">
+                     <div>
+                        <p className="text-gray-400 text-sm font-medium">Top Score</p>
+                        <h3 className="text-2xl font-bold text-purple-400">{leadingScore}</h3>
+                     </div>
+                     <Swords className="h-8 w-8 text-purple-500/50" />
+                  </CardContent>
+                </Card>
+                <Card className="bg-gray-800 border-gray-700">
+                  <CardContent className="p-4 flex items-center justify-between">
+                     <div>
+                        <p className="text-gray-400 text-sm font-medium">Services Online</p>
+                        <h3 className="text-2xl font-bold text-green-400">{totalServicesUp} / {totalTeams * 3}</h3>
+                     </div>
+                     <Shield className="h-8 w-8 text-green-500/50" />
+                  </CardContent>
+                </Card>
+             </div>
+          </div>
+
+          {loading && teams.length === 0 ? (
+            <div className="text-center py-12">
+              <RefreshCw className="h-8 w-8 animate-spin mx-auto text-purple-400 mb-4" />
+              <p className="text-gray-400">Loading metrics...</p>
             </div>
-            <Button
-              onClick={fetchScores}
-              disabled={loading}
-              variant="outline"
-              className="border-gray-700 text-gray-300 hover:text-white hover:bg-gray-700"
-            >
-              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-          </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-12 gap-4 px-6 py-3 bg-gray-800/50 rounded-lg text-sm font-semibold text-gray-400 uppercase tracking-wider">
+                 <div className="col-span-1 text-center">Rank</div>
+                 <div className="col-span-4">Team</div>
+                 <div className="col-span-4 text-center">Status</div>
+                 <div className="col-span-2 text-right">Score</div>
+                 <div className="col-span-1"></div>
+              </div>
 
-          <Card className="bg-gray-800 border-gray-700">
-            <CardHeader>
-              <CardTitle className="text-2xl flex items-center justify-center">
-                <Trophy className="mr-2 h-6 w-6 text-yellow-400" /> Live Scoreboard
-              </CardTitle>
-              <CardDescription className="text-center text-gray-400">
-                {lastUpdated ? <>Last updated: {lastUpdated.toLocaleTimeString()}</> : <>Loading scores...</>}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loading && scores.length === 0 ? (
-                <div className="text-center py-12">
-                  <div className="animate-spin h-8 w-8 border-4 border-purple-500 border-t-transparent rounded-full mx-auto mb-4"></div>
-                  <p className="text-gray-400">Loading scoreboard...</p>
-                </div>
-              ) : scores.length > 0 ? (
-                <div className="overflow-hidden rounded-lg border border-gray-700">
-                  <table className="w-full text-left">
-                    <thead className="bg-gray-700">
-                      <tr>
-                        <th className="px-4 py-3 text-gray-300 font-semibold">Rank</th>
-                        <th className="px-4 py-3 text-gray-300 font-semibold">Team</th>
-                        <th className="px-4 py-3 text-gray-300 font-semibold text-right">Score</th>
-                        <th className="px-4 py-3 text-gray-300 font-semibold text-center">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-700">
-                      {scores.map((team) => (
-                        <tr key={team.team} className={`border-l-4 ${getRowClass(team.rank)}`}>
-                          <td className="px-4 py-4 font-medium">
-                            <div className="flex items-center">
-                              {getRankIcon(team.rank)}
-                              <span className="ml-2">
-                                {team.rank === 1 && <span className="text-yellow-400 font-bold">1st</span>}
-                                {team.rank === 2 && <span className="text-gray-300 font-bold">2nd</span>}
-                                {team.rank === 3 && <span className="text-amber-600 font-bold">3rd</span>}
-                                {team.rank > 3 && <span className="text-gray-400">{team.rank}th</span>}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-4 font-medium">{team.team}</td>
-                          <td className="px-4 py-4 font-bold text-right">
-                            {team.score >= 0 ? (
-                              <span className="text-green-400">{team.score}</span>
-                            ) : (
-                              <span className="text-red-400">{team.score}</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-4 text-center">
-                            {team.rank === 1 && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-900/30 text-yellow-400">
-                                🏆 Leading
-                              </span>
-                            )}
-                            {team.rank === 2 && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-700/30 text-gray-300">
-                                🥈 2nd Place
-                              </span>
-                            )}
-                            {team.rank === 3 && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-amber-900/30 text-amber-600">
-                                🥉 3rd Place
-                              </span>
-                            )}
-                            {team.rank > 3 && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-800/30 text-gray-400">
-                                Competing
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="text-center py-12">
-                  <Trophy className="h-12 w-12 mx-auto text-gray-600 mb-4" />
-                  <h3 className="text-xl font-medium text-gray-400 mb-2">No Scores Available</h3>
-                  <p className="text-gray-500">No teams have been created yet or no scores have been recorded.</p>
-                </div>
-              )}
-
-              {scores.length > 0 && (
-                <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 bg-gray-700 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-yellow-400">{scores.length}</div>
-                    <div className="text-sm text-gray-400">Teams Competing</div>
-                  </div>
-                  <div className="p-4 bg-gray-700 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-green-400">{Math.max(...scores.map((s) => s.score))}</div>
-                    <div className="text-sm text-gray-400">Highest Score</div>
-                  </div>
-                  <div className="p-4 bg-gray-700 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-blue-400">
-                      {scores.reduce((sum, team) => sum + team.score, 0)}
+              {teams.map((team, index) => (
+                <div key={team._id} className="group relative">
+                  <div 
+                    onClick={() => toggleExpand(team._id)}
+                    className={`grid grid-cols-12 gap-4 px-6 py-4 items-center rounded-lg border border-gray-700 bg-gray-800 hover:bg-gray-750 transition-all cursor-pointer ${
+                      expandedTeam === team._id ? 'rounded-b-none border-b-0 bg-gray-750' : 'hover:border-purple-500/50'
+                    }`}
+                  >
+                    <div className="col-span-1 text-center font-bold text-lg">
+                      {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : <span className="text-gray-500">#{index + 1}</span>}
                     </div>
-                    <div className="text-sm text-gray-400">Total Points</div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </main>
 
-        <footer className="bg-gray-800 py-4 border-t border-gray-700">
-          <div className="container mx-auto px-4 text-center text-gray-400">
-            &copy; {new Date().getFullYear()} Attack and Defense CTF Platform - Admin Panel
-          </div>
-        </footer>
+                    <div className="col-span-4 font-bold text-white text-lg flex items-center gap-2">
+                       {team.name}
+                    </div>
+
+                    <div className="col-span-4 flex justify-center gap-2">
+                      <StatusBadge name="WEB" active={team.serviceStatus?.web} icon={<Globe size={12} />} />
+                      <StatusBadge name="CRY" active={team.serviceStatus?.crypto} icon={<Code size={12} />} />
+                      <StatusBadge name="REV" active={team.serviceStatus?.reverse} icon={<Server size={12} />} />
+                    </div>
+
+                    <div className="col-span-2 text-right">
+                       <span className={`text-xl font-mono font-bold ${team.score < 0 ? 'text-red-400' : 'text-green-400'}`}>
+                          {team.score}
+                       </span>
+                    </div>
+
+                    <div className="col-span-1 flex justify-end text-gray-500">
+                       {expandedTeam === team._id ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                    </div>
+                  </div>
+
+                  {expandedTeam === team._id && (
+                    <div className="bg-gray-800/50 border border-t-0 border-gray-700 rounded-b-lg p-6 animate-in fade-in slide-in-from-top-2">
+                       <h4 className="text-sm font-semibold text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide">
+                          <Shield size={16} /> Artifacts & Evidence ({team.name})
+                       </h4>
+                       <div className="flex flex-wrap gap-4">
+                          <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-blue-500">
+                             <span className="text-xs bg-blue-900/50 text-blue-400 px-1.5 py-0.5 rounded mr-2">REV</span>
+                             Download Binary
+                             <Download size={14} className="ml-2" />
+                          </Button>
+                          <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-green-500">
+                             <span className="text-xs bg-green-900/50 text-green-400 px-1.5 py-0.5 rounded mr-2">WEB</span>
+                             Source Code
+                             <Download size={14} className="ml-2" />
+                          </Button>
+                       </div>
+                       <p className="text-xs text-gray-500 mt-3 italic">
+                          * Click to inspect the latest patched version submitted by this team.
+                       </p>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
       </div>
+    </div>
+  )
+}
+
+function StatusBadge({ name, active, icon }: { name: string; active?: boolean; icon: any }) {
+  const isUp = active === true
+  return (
+    <div
+      className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold border transition-all ${
+        isUp
+          ? "bg-green-950/40 text-green-400 border-green-800/50 shadow-[0_0_10px_rgba(74,222,128,0.1)]"
+          : "bg-red-950/40 text-red-400 border-red-800/50 shadow-[0_0_10px_rgba(248,113,113,0.1)]"
+      }`}
+    >
+      {icon} {name}
     </div>
   )
 }

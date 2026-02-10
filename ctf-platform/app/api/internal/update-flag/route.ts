@@ -14,6 +14,7 @@ export async function POST(req: Request) {
     // 2. Get the data sent by the bot
     const body = await req.json();
     const { teamId, flags } = body; 
+    const exactTeamName = teamId;
 
     if (!flags || !Array.isArray(flags)) {
         return NextResponse.json({ error: "Missing or invalid 'flags' array" }, { status: 400 });
@@ -25,15 +26,14 @@ export async function POST(req: Request) {
     // 4. Update Team Collection 
     if (flags.length > 0) {
         await Team.findOneAndUpdate(
-          { name: teamId }, 
+          { name: exactTeamName }, 
           { $set: { "flags": flags } }, 
           { new: true }
         );
     }
 
-    // 5. Update flag collection ( Showed in frontend )
-    // [FIX] Tìm theo owner chính xác tên bot gửi
-    const teamFlags = await Flag.find({ owner: teamId });
+    // 5. Update flag collection
+    const teamFlags = await Flag.find({ owner: exactTeamName });
 
     let updatedCount = 0;
     // Loop through existing flags in DB and update with new flags from Bot
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ 
         success: true, 
-        message: `Updated Flags for ${teamId}. Modified: ${updatedCount}`
+        message: `Updated Flags for ${exactTeamName}. Modified: ${updatedCount}`
     });
 
   } catch (error: any) {
