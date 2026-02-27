@@ -1,34 +1,29 @@
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include <stdlib.h>
 
-void print_flag() {
-    char flag[100];
-    FILE *f = fopen("flag.txt", "r"); 
-    if (f) {
-        fgets(flag, sizeof(flag), f);
-        printf("Flag: %s\n", flag);
-        fclose(f);
-    }
-    else {
-        printf("Failed to open flag. Make sure flag.txt exists.\n");
-    }
-}
-
-void vuln() {
-    char buffer[64];
-    printf("Enter password to verify: ");
-    fflush(stdout);
-    gets(buffer); 
+void ignore_me() {
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stdin, NULL, _IONBF, 0);
 }
 
 int main() {
-    setbuf(stdout, NULL);
-    setbuf(stdin, NULL);
-    setbuf(stderr, NULL);
+    ignore_me();
+    char password[32];
+    int is_admin = 0;
 
-    printf("Welcome to super secure system\n");
-    vuln();
+    printf("Password: "); // Banner match with Bot check
+    gets(password); // Buffer Overflow
+
+    if (strcmp(password, "SuperSecret") == 0) {
+        is_admin = 1;
+    }
+
+    if (is_admin) {
+        printf("Access Granted! Flag:\n");
+        system("cat flag.txt");
+    } else {
+        printf("Access Denied.\n");
+    }
     return 0;
 }

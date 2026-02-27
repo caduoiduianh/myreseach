@@ -1,38 +1,28 @@
-#!/usr/bin/env python3
-import socket
-import threading
+import sys
 
-# vuln: Key has been fixed and short, easily to brute-force or known-plaintext attack
-KEY = b'SECRET'
+try:
+    FLAG = open("flag.txt", "r").read().strip()
+except:
+    FLAG = "CTF{fake_crypto}"
+
+KEY = b"secret" 
 
 def xor(data, key):
-    return bytes([data[i] ^ key[i % len(key)] for i in range(len(data))])
+    return bytes([a ^ b for a, b in zip(data, key * (len(data) // len(key) + 1))])
 
-def handle(conn):
+def main():
+    print("=== Secure Service ===", flush=True)
+    print("1. Encrypt", flush=True)
+    print("2. Get Flag", flush=True)
     try:
-        conn.sendall(b"1. Get Encrypted Flag\n2. Encrypt Your text\n> ")
-        choice = conn.recv(1024).strip()
-        
-        if choice == b'1':
-            with open('/flags/current_flag.txt', 'rb') as f:
-                flag = f.read().strip()
-            enc = xor(flag, KEY)
-            conn.sendall(b"Encrypted Flag (Hex): " + enc.hex().encode() + b"\n")
-        elif choice == b'2':
-            conn.sendall(b"Enter text to encrypt: ")
-            text = conn.recv(1024).strip()
-            enc = xor(text, KEY)
-            conn.sendall(b"Result (Hex): " + enc.hex().encode() + b"\n")
-    except: 
+        choice = input("Option: ").strip()
+        if choice == '1':
+            pt = input("Text: ").strip().encode()
+            print(f"Result: {xor(pt, KEY).hex()}", flush=True)
+        elif choice == '2':
+            print(f"Flag: {xor(FLAG.encode(), KEY).hex()}", flush=True)
+    except:
         pass
-    finally: 
-        conn.close()
 
-server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-server.bind(('0.0.0.0',9003))
-server.listen(5)
-
-while True:
-    conn, addr = server.accept()
-    threading.Thread(target=handle, args=(conn,)).start()
+if __name__ == "__main__":
+    main()
