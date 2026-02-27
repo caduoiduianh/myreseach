@@ -89,7 +89,7 @@ export default function AdminDashboard() {
     }
 
     fetchStats()
-    // Refresh stats every 30 seconds
+    // Refresh stats every 30 seconds ( change longer if needed )
     const interval = setInterval(fetchStats, 30000)
     return () => clearInterval(interval)
   }, [])

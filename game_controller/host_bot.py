@@ -5,33 +5,50 @@ import socket
 import subprocess
 import uuid
 import os
-import re # [NEW] Added for parsing numbers from usernames (e.g., 'team1' -> 1)
+import re
 
 # Configuration
-HOST_IP = "192.168.56.102" 
+# Use os.getenv to fetch from Docker Environment, fallback to hardcoded if missing
+HOST_IP = os.getenv("HOST_IP", "192.168.56.102")
 
-# [MODIFIED] TEAMS will now be populated dynamically from the API
-# Old static config: TEAMS = { 1: HOST_IP, 2: HOST_IP }
-DYNAMIC_TEAMS = [] 
+# Construct API URL dynamically from Docker Env
+API_BASE = os.getenv("API_URL", "http://192.168.56.102:3000")
+SCOREBOARD_API = f"{API_BASE}/api/internal"
 
-SCOREBOARD_API = "http://192.168.56.102:3000/api/internal"
-ADMIN_TOKEN = "secret_key" # Verify matches docker-compose.yml
+# Fetch Token from Docker Env (ADMIN_TOKEN or ADMIN_SECRET_KEY)
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "secret_key")  # Verify matches docker-compose.yml
 
 HEADERS = {
     "Content-type": "application/json",
-    "x-admin-token": ADMIN_TOKEN
+    "x-admin-token": ADMIN_TOKEN,
+    "Authorization": f"Bearer {ADMIN_TOKEN}"
 }
 
-EXPECTED_REV_BANNER = "Welcome to super secure system"
+# Updated banner to match actual vuln.c output ("Password: ")
+EXPECTED_REV_BANNER = "Password:" 
+
+# TEAMS will now be populated dynamically from the API
+# Old static config: TEAMS = { 1: HOST_IP, 2: HOST_IP }
+DYNAMIC_TEAMS = [] 
 
 # The function waits for the Scoreboard to start before running the Bot
 def wait_for_scoreboard():
     print("Waiting for Scoreboard API to be ready...")
+    # Extract host and port from API_BASE for socket check
+    try:
+        # Simple parsing to get host/port for check
+        url_parts = API_BASE.split("://")[-1].split(":")
+        check_host = url_parts[0]
+        check_port = int(url_parts[1]) if len(url_parts) > 1 else 80
+    except:
+        check_host = HOST_IP
+        check_port = 3000
+
     while True:
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             s.settimeout(2)
-            result = s.connect_ex((HOST_IP, 3000))
+            result = s.connect_ex((check_host, check_port))
             s.close()
             
             if result == 0:
@@ -41,10 +58,10 @@ def wait_for_scoreboard():
             else:
                 raise Exception("Port closed")
         except Exception:
-            print(f"zzz... Scoreboard loading, sleeping 5s...")
+            print(f"zzz... Scoreboard loading ({check_host}:{check_port}), sleeping 5s...")
             time.sleep(5)
 
-# [NEW] Function to fetch team list from Scoreboard and map to Infrastructure
+# Function to fetch team list from Scoreboard and map to Infrastructure
 def fetch_teams_config():
     global DYNAMIC_TEAMS
     print("Fetching Team List from Scoreboard...")
@@ -94,14 +111,14 @@ def fetch_teams_config():
 
 # 1. Flag rotator
 def update_flags():
-    # [NEW] If no teams loaded yet, try fetching
+    # If no teams loaded yet, try fetching
     if not DYNAMIC_TEAMS:
         fetch_teams_config()
         if not DYNAMIC_TEAMS: return
 
     print(f"\n Start swapping flag at {time.ctime()}")
     
-    # [MODIFIED] Loop through dynamic teams list instead of static dict
+    # Loop through dynamic teams list instead of static dict
     for team in DYNAMIC_TEAMS:
         team_name = team["db_name"] # The arbitrary name (e.g. "Team Alpha")
         infra_id = team["infra_id"] # The fixed ID (e.g. 1) for folder paths
@@ -137,13 +154,13 @@ def update_flags():
             print(f"Team '{team_name}': Failed to write flag file - {e}")
 
         # 1.2 Update Scoreboard
-        # [MODIFIED] Send team_name (string) instead of ID if DB uses name as key
+        # Send team_name (string) instead of ID if DB uses name as key
         payload = {"teamId": team_name, "flags": [flag_web, flag_crypto, flag_reverse]}
         max_retries = 3
         for attempt in range(max_retries):
             try:
                 r = requests.post(f"{SCOREBOARD_API}/update-flag", json=payload, headers=HEADERS, timeout=5)
-                # [MODIFIED] Added server response text for better debugging
+                # Added server response text for better debugging
                 if r.status_code == 200:
                     print(f"   -> Synced to Scoreboard: OK | Server says: {r.text}")
                     break 
@@ -186,6 +203,7 @@ def check_reverse(ip, team_id):
         s.connect((ip, port))
         banner = s.recv(1024).decode(errors='ignore').strip()
         s.close()
+        # [MODIFIED] Use EXPECTED_REV_BANNER matching simple output
         if EXPECTED_REV_BANNER in banner:
             return True 
         else:

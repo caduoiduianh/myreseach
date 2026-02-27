@@ -107,7 +107,7 @@ export default function ScoreboardPage() {
           {loading && teams.length === 0 ? (
             <div className="text-center py-12">
               <RefreshCw className="h-8 w-8 animate-spin mx-auto text-purple-400 mb-4" />
-              <p className="text-gray-400">Loading metrics...</p>
+              <p className="text-gray-400">Loading Metrics...</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -157,18 +157,33 @@ export default function ScoreboardPage() {
                        <h4 className="text-sm font-semibold text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide">
                           <Shield size={16} /> Artifacts & Evidence ({team.name})
                        </h4>
+                       
                        <div className="flex flex-wrap gap-4">
-                          <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-blue-500">
-                             <span className="text-xs bg-blue-900/50 text-blue-400 px-1.5 py-0.5 rounded mr-2">REV</span>
-                             Download Binary
-                             <Download size={14} className="ml-2" />
-                          </Button>
-                          <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-green-500">
-                             <span className="text-xs bg-green-900/50 text-green-400 px-1.5 py-0.5 rounded mr-2">WEB</span>
-                             Source Code
-                             <Download size={14} className="ml-2" />
-                          </Button>
+                          <a href={`/api/download?type=rev&team=${team.name}`} target="_blank" rel="noopener noreferrer">
+                              <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-blue-500">
+                                 <span className="text-xs bg-blue-900/50 text-blue-400 px-1.5 py-0.5 rounded mr-2">Reverse</span>
+                                 Download Binary
+                                 <Download size={14} className="ml-2" />
+                              </Button>
+                          </a>
+
+                          <a href={`/api/download?type=web&team=${team.name}`} target="_blank" rel="noopener noreferrer">
+                              <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-green-500">
+                                 <span className="text-xs bg-green-900/50 text-green-400 px-1.5 py-0.5 rounded mr-2">Web Exploitation</span>
+                                 Source Code
+                                 <Download size={14} className="ml-2" />
+                              </Button>
+                          </a>
+                          
+                          <a href={`/api/download?type=crypto&team=${team.name}`} target="_blank" rel="noopener noreferrer">
+                              <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-purple-500">
+                                 <span className="text-xs bg-purple-900/50 text-purple-400 px-1.5 py-0.5 rounded mr-2">Crypto</span>
+                                 Crypto Script
+                                 <Download size={14} className="ml-2" />
+                              </Button>
+                          </a>
                        </div>
+                       
                        <p className="text-xs text-gray-500 mt-3 italic">
                           * Click to inspect the latest patched version submitted by this team.
                        </p>
