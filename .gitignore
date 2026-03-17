@@ -1,17 +1,17 @@
-node_modules/
-.next/
-out/
-build/
-*.log
-.env
-.env.local
+# VPN Secrets (Cực kỳ quan trọng, lộ cái này là nát mạng)
+vpn_data/
+*.conf
 
-# Dữ liệu giải đấu và hạ tầng
+# Dữ liệu thi đấu (Flags, code các đội, database)
 team_data/
-wireguard/
 mongo_data/
 
-# Các file tạm của Python
+# Thông tin môi trường
+.env
 __pycache__/
-*.py[cod]
-*$py.class
+*.pyc
+
+# Các file tạm của Docker
+docker-compose.yml
+# (Lưu ý: Nếu ông muốn lưu template docker thì đừng ignore file này, 
+# nhưng nhớ xóa các IP cứng hoặc mật khẩu nhạy cảm trước khi push)

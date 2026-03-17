@@ -5,204 +5,108 @@ networks:
     driver: bridge
     ipam:
       config:
-      - subnet: 172.25.0.0/16
-        gateway: 172.25.0.1
+        - subnet: 172.25.0.0/16
+          gateway: 172.25.0.1
 
 volumes:
   mongo_data: null
 
 services:
-  ctf-platform:
-    build:
-      context: ./ctf-platform
-      dockerfile: Dockerfile
-    container_name: ctf_core
-    restart: unless-stopped
-    ports:
-    - 3000:3000
-    environment:
-    - NODE_ENV=development
-    - MONGODB_URI=mongodb://admin:admin@172.25.0.6:27017/ctf-platform?authSource=admin
-    - JWT_SECRET=secret_key
-    - ADMIN_SECRET_KEY=secret_key
-    - ADMIN_TOKEN=secret_key
-    - NEXT_TELEMETRY_DISABLED=1
-    - SELF_FLAG_POINTS=10
-    - ATTACK_POINTS=200
-    - DEFENSE_PENALTY=50
-    - PASSIVE_POINTS_VALUE=1
-    - PASSIVE_POINTS_INTERVAL=60000
-    - MAX_SUBMISSIONS_PER_MINUTE=10
-    - RATE_LIMIT_WINDOW=60000
-    networks:
-      island_net:
-        ipv4_address: 172.25.0.5
-    depends_on:
-    - mongo
-    volumes:
-    - ./ctf-platform/public/sounds:/app/public/sounds:ro
-    - ./team_data:/app/team_data_mount
-
-  mongo:
+  ctf_mongo:
     image: mongo:7.0
     container_name: ctf_mongo
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: admin
-      MONGO_INITDB_DATABASE: ctf-platform
     volumes:
-    - mongo_data:/data/db
-    - ./ctf-platform/setup-database.js:/docker-entrypoint-initdb.d/setup-database.js:ro
+      - mongo_data:/data/db
+      - ./core_services/ctf-platform/setup-database.js:/docker-entrypoint-initdb.d/setup-database.js:ro
     networks:
       island_net:
         ipv4_address: 172.25.0.6
 
-  game_bot:
-    build: ./game_controller
-    container_name: ctf_bot
-    profiles:
-    - game_logic
+  ctf_core:
+    build: ./core_services/ctf-platform
+    container_name: ctf_core
+    ports:
+      - "3000:3000"
+    environment:
+      - MONGODB_URI=mongodb://admin:admin@172.25.0.6:27017/ctf-platform?authSource=admin
     volumes:
-    - ./game_controller:/app
-    - ./team_data:/challenges
+      - ./team_data:/app/team_data_mount:ro 
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      island_net:
+        ipv4_address: 172.25.0.5
+    depends_on:
+      - ctf_mongo
+
+  game_bot:
+    profiles: ["game_logic"]  # FIX LỖI: Cực kỳ quan trọng để tách luồng
+    build: ./core_services/game_controller
+    container_name: ctf_bot
+    environment:
+      - API_URL=http://ctf_core:3000
+      - ADMIN_TOKEN=secret_key
+      - HOST_IP=192.168.2.100
+      - NUM_TEAMS=2
+    volumes:
+      - ./core_services/game_controller:/app
+      - ./team_data:/challenges
     networks:
       island_net:
         ipv4_address: 172.25.0.7
     depends_on:
-    - ctf-platform
-    environment:
-      - API_URL=http://ctf-platform:3000
-      - ADMIN_TOKEN=secret_key
-
-  wireguard:
-    image: linuxserver/wireguard:latest
-    container_name: ctf_gateway
-    cap_add:
-    - NET_ADMIN
-    - SYS_MODULE
-    environment:
-    - PUID=1000
-    - PGID=1000
-    - TZ=Asia/Ho_Chi_Minh
-    - SERVERURL=auto
-    - SERVERPORT=51820
-    - PEERS=team5
-    - INTERNAL_SUBNET=10.13.13.0
-    volumes:
-    - ./wireguard:/config
-    - /lib/modules:/lib/modules
-    ports:
-    - 51820:51820/udp
-    networks:
-      island_net:
-        ipv4_address: 172.25.0.10
-    sysctls:
-    - net.ipv4.conf.all.src_valid_mark=1
-
-  wg-ui:
-    image: ngoduykhanh/wireguard-ui:latest
-    container_name: ctf_registrar
-    cap_add:
-    - NET_ADMIN
-    environment:
-    - WGUI_USERNAME=admin
-    - WGUI_PASSWORD=admin
-    - WGUI_MANAGE_START=true
-    - WGUI_MANAGE_RESTART=true
-    volumes:
-    - ./wireguard:/etc/wireguard
-    ports:
-    - 5000:5000
-    networks:
-    - island_net
-    depends_on:
-    - wireguard
-
-  download_center:
-    image: nginx:alpine
-    container_name: ctf_downloader
-    ports:
-    - 8888:80
-    volumes:
-    - ./team_data:/usr/share/nginx/html/teams:ro
-    networks:
-      island_net:
-        ipv4_address: 172.25.0.20
+      - ctf_core
 
   team1_box:
     image: linuxserver/openssh-server
     container_name: team1_box
     ports:
-    - 2201:2222
+      - "2201:2222"
     environment:
-    - PUID=1000
-    - PGID=1000
-    - USER_NAME=team1
-    - USER_PASSWORD=password1
-    - SUDO_ACCESS=false
-    - PASSWORD_ACCESS=true
+      - USER_NAME=team1
+      - USER_PASSWORD=password1
+      - PASSWORD_ACCESS=true
     volumes:
-    - ./team_data/team_1/web:/home/team1/web
-    - ./team_data/team_1/reverse:/home/team1/reverse
-    - ./team_data/team_1/crypto:/home/team1/crypto
-    - ./team_data/team_1/web_flag.txt:/home/team1/web/flag.txt
-    - ./team_data/team_1/rev_flag.txt:/home/team1/reverse/flag.txt
-    - ./team_data/team_1/cry_flag.txt:/home/team1/crypto/flag.txt
+      - ./team_data/team_1:/home/team1/work  # FIX LỖI: Trỏ vào gốc để xem được cả 3 môn
     networks:
       island_net:
         ipv4_address: 172.25.1.10
 
   team1_web:
-    build: ./challenges/web
+    build: ./challenge_templates/web
     container_name: team1_web
-    restart: always
     ports:
-    - 8101:8000
+      - "8101:8000"
     volumes:
-    - ./team_data/team_1/web_flag.txt:/app/flag.txt:ro
-    - ./team_data/team_1/web/app.py:/app/app.py
-    deploy:
-      resources:
-        limits:
-          cpus: '0.50'
-          memory: 256M
+      - ./team_data/team_1/web:/app
+      - ./team_data/team_1/web_flag.txt:/app/flag.txt:ro
     networks:
       island_net:
         ipv4_address: 172.25.1.11
 
   team1_reverse:
-    build: ./challenges/reverse
+    build: ./challenge_templates/reverse
     container_name: team1_reverse
-    restart: always
     ports:
-    - 8102:9999
+      - "8201:1337" 
     volumes:
-    - ./team_data/team_1/rev_flag.txt:/app/flag.txt:ro
-    - ./team_data/team_1/reverse/vuln.c:/app/main.c
-    deploy:
-      resources:
-        limits:
-          cpus: '0.50'
-          memory: 256M
+      - ./team_data/team_1/reverse:/app
+      - ./team_data/team_1/rev_flag.txt:/app/flag.txt:ro
     networks:
       island_net:
         ipv4_address: 172.25.1.12
 
   team1_crypto:
-    build: ./challenges/crypto
+    build: ./challenge_templates/crypto
     container_name: team1_crypto
-    restart: always
     ports:
-    - 8103:1337
+      - "8301:9003"
     volumes:
-    - ./team_data/team_1/cry_flag.txt:/app/flag.txt:ro
-    - ./team_data/team_1/crypto/server.py:/app/app.py
-    deploy:
-      resources:
-        limits:
-          cpus: '0.50'
-          memory: 256M
+      - ./team_data/team_1/crypto:/app
+      - ./team_data/team_1/cry_flag.txt:/app/flag.txt:ro
     networks:
       island_net:
         ipv4_address: 172.25.1.13
@@ -211,75 +115,49 @@ services:
     image: linuxserver/openssh-server
     container_name: team2_box
     ports:
-    - 2202:2222
+      - "2202:2222"
     environment:
-    - PUID=1000
-    - PGID=1000
-    - USER_NAME=team2
-    - USER_PASSWORD=password2
-    - SUDO_ACCESS=false
-    - PASSWORD_ACCESS=true
+      - USER_NAME=team2
+      - USER_PASSWORD=password2
+      - PASSWORD_ACCESS=true
     volumes:
-    - ./team_data/team_2/web:/home/team2/web
-    - ./team_data/team_2/reverse:/home/team2/reverse
-    - ./team_data/team_2/crypto:/home/team2/crypto
-    - ./team_data/team_2/web_flag.txt:/home/team2/web/flag.txt
-    - ./team_data/team_2/rev_flag.txt:/home/team2/reverse/flag.txt
-    - ./team_data/team_2/cry_flag.txt:/home/team2/crypto/flag.txt
+      - ./team_data/team_2:/home/team2/work  # FIX LỖI: Trỏ vào gốc để xem được cả 3 môn
     networks:
       island_net:
         ipv4_address: 172.25.2.10
 
   team2_web:
-    build: ./challenges/web
+    build: ./challenge_templates/web
     container_name: team2_web
-    restart: always
     ports:
-    - 8201:8000
+      - "8102:8000"
     volumes:
-    - ./team_data/team_2/web_flag.txt:/app/flag.txt:ro
-    - ./team_data/team_2/web/app.py:/app/app.py
-    deploy:
-      resources:
-        limits:
-          cpus: '0.50'
-          memory: 256M
+      - ./team_data/team_2/web:/app
+      - ./team_data/team_2/web_flag.txt:/app/flag.txt:ro
     networks:
       island_net:
         ipv4_address: 172.25.2.11
 
   team2_reverse:
-    build: ./challenges/reverse
+    build: ./challenge_templates/reverse
     container_name: team2_reverse
-    restart: always
     ports:
-    - 8202:9999
+      - "8202:1337" 
     volumes:
-    - ./team_data/team_2/rev_flag.txt:/app/flag.txt:ro
-    - ./team_data/team_2/reverse/vuln.c:/app/main.c
-    deploy:
-      resources:
-        limits:
-          cpus: '0.50'
-          memory: 256M
+      - ./team_data/team_2/reverse:/app
+      - ./team_data/team_2/rev_flag.txt:/app/flag.txt:ro
     networks:
       island_net:
         ipv4_address: 172.25.2.12
 
   team2_crypto:
-    build: ./challenges/crypto
+    build: ./challenge_templates/crypto
     container_name: team2_crypto
-    restart: always
     ports:
-    - 8203:1337
+      - "8302:9003"
     volumes:
-    - ./team_data/team_2/cry_flag.txt:/app/flag.txt:ro
-    - ./team_data/team_2/crypto/server.py:/app/app.py
-    deploy:
-      resources:
-        limits:
-          cpus: '0.50'
-          memory: 256M
+      - ./team_data/team_2/crypto:/app
+      - ./team_data/team_2/cry_flag.txt:/app/flag.txt:ro
     networks:
       island_net:
         ipv4_address: 172.25.2.13
