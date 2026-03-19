@@ -1,40 +1,40 @@
 import os
 import shutil
 
-# Lấy từ .env hoặc mặc định
+# Fetch from .env or use default
 HOST_IP = os.getenv("HOST_IP", "192.168.2.100") 
 NUM_TEAMS = int(os.getenv("NUM_TEAMS", 2))
 
 def setup_team_data(team_id):
     base_dir = f"./team_data/team_{team_id}"
     
-    # Đường dẫn template gốc
+    # Base template paths
     tpl_web = "./challenge_templates/web"
     tpl_rev = "./challenge_templates/reverse"
     tpl_cry = "./challenge_templates/crypto"
     
-    # Xóa thư mục cũ nếu có để làm mới hoàn toàn
+    # Remove old directory if it exists to start fresh
     if os.path.exists(base_dir):
         shutil.rmtree(base_dir)
 
-    # Copy TOÀN BỘ file từ Template sang cho Đội
+    # Copy ALL files from Template to Team directory
     shutil.copytree(tpl_web, f"{base_dir}/web")
     shutil.copytree(tpl_rev, f"{base_dir}/reverse")
     shutil.copytree(tpl_cry, f"{base_dir}/crypto")
     
-    # Tạo sẵn các file cờ trống
+    # Create empty flag files
     open(f"{base_dir}/web_flag.txt", 'w').close()
     open(f"{base_dir}/rev_flag.txt", 'w').close()
     open(f"{base_dir}/cry_flag.txt", 'w').close()
     
-    print(f"[*] Đã nhân bản Challenge Templates cho Team {team_id}")
+    print(f"[*] Cloned Challenge Templates for Team {team_id}")
 
 def generate_yaml():
-    # CHẠY SETUP DATA TRƯỚC CHO TẤT CẢ CÁC ĐỘI
+    # RUN DATA SETUP FIRST FOR ALL TEAMS
     for i in range(1, NUM_TEAMS + 1):
         setup_team_data(i)
 
-    # KHỞI TẠO YAML
+    # INITIALIZE YAML
     yaml_content = f"""version: '3.8'
 
 networks:
@@ -66,6 +66,7 @@ services:
   ctf_core:
     build: ./core_services/ctf-platform
     container_name: ctf_core
+    user: root
     ports:
       - "3000:3000"
     environment:
@@ -80,7 +81,7 @@ services:
       - ctf_mongo
 
   game_bot:
-    profiles: ["game_logic"]  # FIX LỖI: Cực kỳ quan trọng để tách luồng
+    profiles: ["game_logic"]  # FIX: Crucial for separating execution profiles
     build: ./core_services/game_controller
     container_name: ctf_bot
     environment:
@@ -98,7 +99,7 @@ services:
       - ctf_core
 """
 
-    # VÒNG LẶP SINH DỊCH VỤ CỦA TỪNG ĐỘI
+    # LOOP TO GENERATE SERVICES FOR EACH TEAM
     for i in range(1, NUM_TEAMS + 1):
         ssh_port = 2200 + i
         web_port = 8100 + i
@@ -116,7 +117,7 @@ services:
       - USER_PASSWORD=password{i}
       - PASSWORD_ACCESS=true
     volumes:
-      - ./team_data/team_{i}:/home/team{i}/work  # FIX LỖI: Trỏ vào gốc để xem được cả 3 môn
+      - ./team_data/team_{i}:/config/work  # FIX: Mount to root to view all 3 challenges
     networks:
       island_net:
         ipv4_address: 172.25.{i}.10
@@ -160,7 +161,7 @@ services:
     
     with open("docker-compose.yml", "w") as f:
         f.write(yaml_content)
-    print(f"[+] Đã tạo file cấu hình cho {NUM_TEAMS} đội với IP {HOST_IP}")
+    print(f"[+] Successfully generated config file for {NUM_TEAMS} teams with IP {HOST_IP}")
 
 if __name__ == "__main__":
     generate_yaml()

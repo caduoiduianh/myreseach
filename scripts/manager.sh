@@ -8,46 +8,46 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
-# 1. CHỈ BẬT HẠ TẦNG (Web + DB + Challenges + Tự động cấu hình VPN)
+# 1. START INFRASTRUCTURE ONLY (Web + DB + Challenges + Auto-configure VPN)
 function start_infra() {
     echo -e "${GREEN} [STEP 1] Starting Core Infrastructure...${NC}"
     cd "$ROOT_DIR" || exit
 
-    # Bật hạ tầng gốc (Bỏ qua Bot)
+    # Start core infrastructure (Skip Bot)
     docker compose up -d --build --remove-orphans
 
     echo -e "${CYAN} [STEP 1.5] Generating & Starting Wireguard VPN...${NC}"
-    # Đập bỏ VPN cũ (nếu có) để lấy IP mới nhất
+    # Remove old VPN (if any) to get the latest IP
     docker compose -f docker-compose-wg.yml down > /dev/null 2>&1
     sudo rm -rf vpn_data/
     
-    # Chạy kịch bản đẻ VPN và khởi động
+    # Run VPN generator script and start
     python3 scripts/generate_wg.py
     docker compose -f docker-compose-wg.yml up -d
 
     echo -e "${GREEN} INFRASTRUCTURE & VPN ARE READY!${NC}"
     echo -e "   - Admin Platform : http://192.168.56.102:3000"
-    echo -e "   - Target Web     : http://192.168.56.102:8101 (Via VPN)"
-    echo -e "   - VPN QR Codes   : Run 'docker logs ctf_gateway' to get keys"
+    echo -e "   - Example        : http://192.168.56.102:8101 (Via VPN)"
+    echo -e "   - VPN Management : http://192.168.56.102:51821 (WG-Easy UI)"
     echo -e "   - Action: Please go to Admin Platform and Initialize Competition NOW."
 }
 
-# 2. CHỈ BẬT BOT (Game Logic)
+# 2. START BOT ONLY (Game Logic)
 function start_bot() {
     echo -e "${CYAN} [STEP 2] Starting Bot (Flag Rotator & Checker)...${NC}"
     cd "$ROOT_DIR" || exit
 
-    # Xóa bot cũ để tránh lỗi mạng
+    # Remove old bot to prevent network conflicts
     docker rm -f ctf_bot > /dev/null 2>&1
 
-    # Gọi profile 'game_logic' để bật riêng con Bot
+    # Call 'game_logic' profile to start the Bot separately
     docker compose --profile game_logic up -d --build game_bot
     
     echo -e "${GREEN} ✅ BOT STARTED!${NC}"
     echo -e "   - View logs: ./manager.sh monitor"
 }
 
-# 3. TẮT BOT (Giữ nguyên Web)
+# 3. STOP BOT (Keep Web running)
 function stop_bot() {
     echo -e "${YELLOW} Stopping Bot...${NC}"
     cd "$ROOT_DIR" || exit
@@ -55,12 +55,12 @@ function stop_bot() {
     echo -e "Bot stopped. Scoreboard is frozen."
 }
 
-# 4. LOG BOT
+# 4. BOT LOGS
 function monitor() {
     docker logs -f ctf_bot
 }
 
-# 5. SHUTTING DOWN (Xóa sạch toàn bộ Hạ tầng + VPN)
+# 5. SHUTDOWN (Wipe all Infrastructure + VPN)
 function destroy_all() {
     echo -e "${RED} [!!!] DANGER: YOU ARE ABOUT TO DELETE ALL DATA [!!!] ${NC}"
     read -p "Are you sure? (y/N): " -n 1 -r
