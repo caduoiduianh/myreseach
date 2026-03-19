@@ -1,10 +1,12 @@
 FROM ubuntu:20.04
-RUN apt-get update && apt-get install -y gcc socat make vim nano
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y gcc socat build-essential
 WORKDIR /app
 
-# [FIX] Copy đúng file vuln.c
+# Copy source code 
 COPY vuln.c .
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
-RUN echo "Fake-flag-for-testing-the-challenges" > flag.txt
-CMD ["/entrypoint.sh"]
+
+EXPOSE 1337
+
+# Force it to compile before enabling the socat port.
+CMD sh -c "gcc -o vuln vuln.c -fno-stack-protector -z execstack -no-pie -w && socat TCP-LISTEN:1337,reuseaddr,fork EXEC:./vuln"

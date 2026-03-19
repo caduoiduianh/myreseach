@@ -3,7 +3,7 @@ import shutil
 
 # Fetch from .env or use default
 HOST_IP = os.getenv("HOST_IP", "192.168.2.100") 
-NUM_TEAMS = int(os.getenv("NUM_TEAMS", 2))
+NUM_TEAMS = int(os.getenv("NUM_TEAMS", 2)) # Pick a numbers of team to generate team container
 
 def setup_team_data(team_id):
     base_dir = f"./team_data/team_{team_id}"
@@ -17,7 +17,7 @@ def setup_team_data(team_id):
     if os.path.exists(base_dir):
         shutil.rmtree(base_dir)
 
-    # Copy ALL files from Template to Team directory
+    # Copy all files from Template to Team directory
     shutil.copytree(tpl_web, f"{base_dir}/web")
     shutil.copytree(tpl_rev, f"{base_dir}/reverse")
     shutil.copytree(tpl_cry, f"{base_dir}/crypto")
@@ -81,7 +81,7 @@ services:
       - ctf_mongo
 
   game_bot:
-    profiles: ["game_logic"]  # FIX: Crucial for separating execution profiles
+    profiles: ["game_logic"] 
     build: ./core_services/game_controller
     container_name: ctf_bot
     environment:

@@ -10,24 +10,27 @@ NC='\033[0m' # No Color
 
 # 1. START INFRASTRUCTURE ONLY (Web + DB + Challenges + Auto-configure VPN)
 function start_infra() {
-    echo -e "${GREEN} [STEP 1] Starting Core Infrastructure...${NC}"
     cd "$ROOT_DIR" || exit
 
-    # Start core infrastructure (Skip Bot)
+    echo -e "${GREEN} [STEP 0] Generating Infrastructure Blueprints...${NC}"
+    python3 scripts/build_infra.py
+    
+    if [ $? -ne 0 ]; then
+        echo -e "${RED} [!] Failed to generate infrastructure. Please check the errors above.${NC}"
+        exit 1
+    fi
+
+    echo -e "${GREEN} [STEP 1] Starting Core Infrastructure...${NC}"
     docker compose up -d --build --remove-orphans
 
     echo -e "${CYAN} [STEP 1.5] Generating & Starting Wireguard VPN...${NC}"
-    # Remove old VPN (if any) to get the latest IP
     docker compose -f docker-compose-wg.yml down > /dev/null 2>&1
     sudo rm -rf vpn_data/
-    
-    # Run VPN generator script and start
-    python3 scripts/generate_wg.py
+    python3 scripts/build_vpn.py
     docker compose -f docker-compose-wg.yml up -d
 
-    echo -e "${GREEN} INFRASTRUCTURE & VPN ARE READY!${NC}"
+    echo -e "${GREEN} ✅ INFRASTRUCTURE & VPN ARE READY!${NC}"
     echo -e "   - Admin Platform : http://192.168.56.102:3000"
-    echo -e "   - Example        : http://192.168.56.102:8101 (Via VPN)"
     echo -e "   - VPN Management : http://192.168.56.102:51821 (WG-Easy UI)"
     echo -e "   - Action: Please go to Admin Platform and Initialize Competition NOW."
 }
@@ -62,23 +65,26 @@ function monitor() {
 
 # 5. SHUTDOWN (Wipe all Infrastructure + VPN)
 function destroy_all() {
-    echo -e "${RED} [!!!] DANGER: YOU ARE ABOUT TO DELETE ALL DATA [!!!] ${NC}"
+    echo -e "${RED} [!!!] DANGER: YOU ARE ABOUT TO COMPLETELY WIPE OUT THE ENTIRE CTF ENVIRONMENT [!!!] ${NC}"
     read -p "Are you sure? (y/N): " -n 1 -r
     echo
     if [[ ! $REPLY =~ ^[Yy]$ ]]; then
         echo "Cancelled."
         return 1
     fi
-    
+
     cd "$ROOT_DIR" || exit
-    echo -e "${RED} Wiping Main Infrastructure...${NC}"
-    docker compose --profile game_logic down -v
     
-    echo -e "${RED} Wiping Wireguard VPN Data...${NC}"
-    docker compose -f docker-compose-wg.yml down -v
+    echo -e "${YELLOW} Destroying all Containers, Networks, and Volumes...${NC}"
+    docker compose --profile game_logic down -v --remove-orphans > /dev/null 2>&1
+    docker compose -f docker-compose-wg.yml down -v --remove-orphans > /dev/null 2>&1
+    echo -e "${YELLOW} Deleting generated data and leftover configurations...${NC}"
+    sudo rm -rf team_data/
     sudo rm -rf vpn_data/
-    
-    echo -e "${GREEN} System Offline & All Data Cleared.${NC}"
+    rm -f docker-compose.yml
+    rm -f docker-compose-wg.yml
+
+    echo -e "${GREEN} SYSTEM COMPLETELY WIPED! The environment is 100% clean.${NC}"
 }
 
 # Menu

@@ -12,7 +12,8 @@ int main() {
     char password[32];
     int is_admin = 0;
 
-    printf("Password: "); // Banner match with Bot check
+    printf("Welcome!\n"); // Banner match with Bot check
+    printf("Your password: ");
     gets(password); // Buffer Overflow
 
     if (strcmp(password, "SuperSecret") == 0) {
