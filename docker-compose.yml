@@ -43,7 +43,7 @@ services:
       - ctf_mongo
 
   game_bot:
-    profiles: ["game_logic"]  # FIX LỖI: Cực kỳ quan trọng để tách luồng
+    profiles: ["game_logic"]  
     build: ./core_services/game_controller
     container_name: ctf_bot
     environment:
@@ -70,7 +70,7 @@ services:
       - USER_PASSWORD=password1
       - PASSWORD_ACCESS=true
     volumes:
-      - ./team_data/team_1:/home/team1/work  # FIX LỖI: Trỏ vào gốc để xem được cả 3 môn
+      - ./team_data/team_1:/home/team1/work  
     networks:
       island_net:
         ipv4_address: 172.25.1.10
@@ -121,7 +121,7 @@ services:
       - USER_PASSWORD=password2
       - PASSWORD_ACCESS=true
     volumes:
-      - ./team_data/team_2:/home/team2/work  # FIX LỖI: Trỏ vào gốc để xem được cả 3 môn
+      - ./team_data/team_2:/home/team2/work 
     networks:
       island_net:
         ipv4_address: 172.25.2.10
