@@ -5,9 +5,7 @@ import socket
 import os
 import uuid
 
-# ==========================================
-# CONFIGURATION (MASTER SWITCH)
-# ==========================================
+# CONFIGURATION
 HOST_IP = os.getenv("HOST_IP", "127.0.0.1") 
 NUM_TEAMS = int(os.getenv("NUM_TEAMS", 2)) 
 API_BASE = os.getenv("API_URL", "http://ctf_core:3000")
@@ -20,7 +18,7 @@ HEADERS = {
     "Authorization": f"Bearer {ADMIN_TOKEN}"
 }
 
-# FIX REVERSE: Bot sẽ tìm từ khóa này để xác nhận service sống
+# FIX REVERSE: The bot will look for this keyword to confirm the service is alive
 EXPECTED_REV_BANNER = "Welcome" 
 
 DYNAMIC_TEAMS = [] 
@@ -39,7 +37,7 @@ def wait_for_scoreboard():
             
             if result == 0:
                 print("[+] Scoreboard is ONLINE! Starting Bot now...")
-                time.sleep(5) # Nghỉ thêm 5s cho Web thở
+                time.sleep(5) 
                 return
         except Exception:
             pass
@@ -49,6 +47,30 @@ def wait_for_scoreboard():
 
 def fetch_teams_config():
     global DYNAMIC_TEAMS
+    print("[*] Auto-syncing team names from Scoreboard...")
+    try:
+        r = requests.get(f"{API_BASE}/api/scoreboard", timeout=5)
+        if r.status_code == 200:
+            scores = r.json().get("scores", [])
+            parsed_teams = []
+            
+            for idx, team_info in enumerate(scores):
+                if idx >= NUM_TEAMS:
+                    break
+                
+                real_name = team_info.get("team", f"Team{idx+1}")
+                parsed_teams.append({
+                    "db_name": real_name, 
+                    "infra_id": idx + 1,  
+                    "ip": HOST_IP
+                })
+            
+            DYNAMIC_TEAMS = parsed_teams
+            print(f"[+] Auto-detected {len(DYNAMIC_TEAMS)} teams: {[t['db_name'] for t in DYNAMIC_TEAMS]}")
+            return
+    except Exception as e:
+        print(f"[-] Name synchronization error ({e}). Falling back to default names.")
+    
     parsed_teams = []
     for i in range(1, NUM_TEAMS + 1):
         parsed_teams.append({
@@ -57,7 +79,6 @@ def fetch_teams_config():
             "ip": HOST_IP
         })
     DYNAMIC_TEAMS = parsed_teams
-    print(f"[+] Scalable Config Loaded: {len(DYNAMIC_TEAMS)} teams mapped.")
 
 def update_flags():
     if not DYNAMIC_TEAMS: return
@@ -67,7 +88,6 @@ def update_flags():
         infra_id = team["infra_id"]
         f_web, f_cry, f_rev = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
         
-        # FIX FILE PATH: Phải khớp với Volume trong Docker-compose
         base_path = f"/challenges/team_{infra_id}"
         try:
             os.makedirs(base_path, exist_ok=True)
@@ -81,12 +101,10 @@ def update_flags():
         except Exception as e:
             print(f" [!] Flag Sync Error Team {infra_id}: {e}")
 
-# ==========================================
-# SLA CHECKERS (GỌI THẲNG VÀO CONTAINER NỘI BỘ)
-# ==========================================
+# SLA CHECKERS 
 def check_web(ip, team_id):
     container_name = f"team{team_id}_web"
-    port = 8000 # Cổng nội bộ gốc
+    port = 8000 # Internal default port
     try:
         r = requests.get(f"http://{container_name}:{port}", timeout=3)
         return r.status_code == 200
@@ -94,7 +112,7 @@ def check_web(ip, team_id):
 
 def check_reverse(ip, team_id):
     container_name = f"team{team_id}_reverse"
-    port = 1337 # Cổng nội bộ gốc
+    port = 1337 # Internal default port
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.settimeout(3)
@@ -106,7 +124,7 @@ def check_reverse(ip, team_id):
 
 def check_crypto(ip, team_id):
     container_name = f"team{team_id}_crypto"
-    port = 9003 # Cổng nội bộ gốc
+    port = 9003 # Internal default port
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.settimeout(3)
@@ -135,7 +153,7 @@ def run_checks():
 wait_for_scoreboard()
 fetch_teams_config()
 
-# Đổi lại thời gian một chút cho đỡ spam log
+# Adjusted timing to reduce log spam
 schedule.every(60).seconds.do(update_flags)
 schedule.every(30).seconds.do(run_checks)
 update_flags()
