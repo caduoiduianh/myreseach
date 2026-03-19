@@ -8,7 +8,7 @@ def get_flag():
         with open("flag.txt", "r") as f:
             return f.read().strip()
     except:
-        return "CTF{fake_flag}"
+        return "Fake-flag-for-testing-the-challenges"
 
 @app.route('/', methods=['GET', 'POST'])
 def index():

@@ -3,7 +3,7 @@ import sys
 try:
     FLAG = open("flag.txt", "r").read().strip()
 except:
-    FLAG = "CTF{fake_crypto}"
+    FLAG = "Thanks-for-testing-the-flag"
 
 KEY = b"secret" 
 

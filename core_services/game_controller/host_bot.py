@@ -18,8 +18,8 @@ HEADERS = {
     "Authorization": f"Bearer {ADMIN_TOKEN}"
 }
 
-# FIX REVERSE: The bot will look for this keyword to confirm the service is alive
-EXPECTED_REV_BANNER = "Welcome" 
+# bot will look for this keyword to confirm the service is alive
+EXPECTED_REV_BANNER = "Welcome!" 
 
 DYNAMIC_TEAMS = [] 
 
