@@ -12,7 +12,7 @@ int main() {
     char password[32];
     int is_admin = 0;
 
-    printf("Welcome!\n"); // Banner match with Bot check
+    printf("Welcome!\n"); // Banner match with Bot check // And don't delete it will failed bot check
     printf("Your password: ");
     gets(password); // Buffer Overflow
 

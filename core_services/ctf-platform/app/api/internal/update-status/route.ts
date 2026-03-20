@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Team from "@/models/Team";
 
-// Cấu hình điểm số
+// Score configuration
 const POINTS_REWARD = 10;
 const POINTS_PENALTY = -50;
 
