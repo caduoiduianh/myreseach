@@ -128,7 +128,7 @@ export default function AdminPassivePointsPage() {
     fetchStatus()
 
     // Refresh status every 10 seconds
-    const interval = setInterval(fetchStatus, 10000)
+    const interval = setInterval(fetchStatus, 10000) // Change it if need to be longer
     return () => clearInterval(interval)
   }, [])
 

@@ -304,7 +304,7 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
 
-            {/* BẢNG ĐIỀU KHIỂN RESTART ĐƯỢC CHÈN VÀO ĐÂY */}
+            {/* THE RESTART CONTROL PANEL IS INSERTED HERE */}
             <RestartButtons username={team} />
 
             <Card className="bg-gray-800 border-gray-700 mt-6">

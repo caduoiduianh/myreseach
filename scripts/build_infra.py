@@ -3,7 +3,7 @@ import shutil
 
 # Fetch from .env or use default
 HOST_IP = os.getenv("HOST_IP", "192.168.2.100") 
-NUM_TEAMS = int(os.getenv("NUM_TEAMS", 2)) # Pick a numbers of team to generate team container
+NUM_TEAMS = int(os.getenv("NUM_TEAMS", 4)) # Pick a numbers of team to generate team container
 
 def setup_team_data(team_id):
     base_dir = f"./team_data/team_{team_id}"

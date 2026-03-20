@@ -6,7 +6,7 @@ import "../globals.css"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Admin Dashboard - A & D CTF Platform",
+  title: "Admin Dashboard - A&D CTF Platform",
   description: "Admin control panel for the Attack And Defense CTF Platform",
 }
 

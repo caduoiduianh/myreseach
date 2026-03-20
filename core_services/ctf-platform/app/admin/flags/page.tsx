@@ -72,7 +72,6 @@ export default function AdminFlagsPage() {
   }, [router])
 
   const fetchFlags = async () => {
-    // Không set Loading true ở đây để tránh giao diện bị nháy khi auto-refresh
     try {
       const response = await fetch("/api/admin/flags")
       if (response.ok) {
@@ -102,16 +101,15 @@ export default function AdminFlagsPage() {
     }
   }
 
-  // Khởi tạo dữ liệu ban đầu
   useEffect(() => {
     fetchFlags()
     fetchTeams()
   }, [])
 
-  // Tự động làm mới dữ liệu mỗi 10 giây
+  // Automatically refresh data every 10 seconds
   useEffect(() => {
     const interval = setInterval(() => {
-      // Chỉ tự refresh khi người dùng không đang chỉnh sửa hoặc thêm mới
+      // Only refresh automatically when the user is not editing or adding new content
       if (!showAddForm && !editingFlag) {
         fetchFlags()
         console.log("Auto-refreshed flags data")
