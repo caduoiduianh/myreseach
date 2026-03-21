@@ -22,7 +22,7 @@ int main() {
 
     if (is_admin) {
         printf("Access Granted! Flag:\n");
-        system("cat flag.txt");
+        system("cat /work/reverse/flag.txt");
     } else {
         printf("Access Denied.\n");
     }

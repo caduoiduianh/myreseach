@@ -6,32 +6,53 @@ import Team from '@/models/Team';
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        // Frontend sent to: { username: "team1", containerName: "team1_web", service: "web" }
-        const { username, containerName, service } = body;
+        
+        // We only need the username (display name sent from frontend) and service.
+        // We intentionally ignore the potentially incorrect 'containerName' sent by the frontend.
+        const { username: frontendName, service } = body;
 
-        if (!username || !containerName || !service) {
-            return NextResponse.json({ error: "Missing information (username, containerName, service)!" }, { status: 400 });
+        if (!frontendName || !service) {
+            return NextResponse.json({ error: "Missing required information (username, service)!" }, { status: 400 });
         }
 
-        // 1. Call RESTART DOCKER thourgh UNIX SOCKET
+        // 1. CONNECT TO DB AND RESOLVE THE VIRTUAL NAME TO THE REAL PHYSICAL USERNAME
+        await connectDB();
+        
+        // Find the team in the DB (supports finding by either 'name' or 'username' to be safe)
+        const team = await Team.findOne({
+            $or: [{ username: frontendName }, { name: frontendName }]
+        });
+
+        if (!team) {
+            return NextResponse.json({ error: `Team not found in database: ${frontendName}` }, { status: 404 });
+        }
+
+        // Extract the real base username (e.g., "team1")
+        const realUsername = team.username; 
+        
+        // AUTOMATICALLY ASSEMBLE THE 100% ACCURATE CONTAINER NAME
+        // Format: <team_username>_<service_name> (e.g., "team1_web")
+        const correctContainerName = `${realUsername}_${service}`; 
+
+        // 2. CALL DOCKER SOCKET TO RESTART THE CONTAINER
         const restartSuccess = await new Promise((resolve) => {
             const options = {
                 socketPath: '/var/run/docker.sock',
-                path: `/containers/${containerName}/restart`,
+                path: `/containers/${correctContainerName}/restart`,
                 method: 'POST',
             };
 
             const clientReq = http.request(options, (res) => {
                 if (res.statusCode === 204) {
-                    resolve(true); // success
+                    resolve(true); // Successfully restarted
                 } else {
-                    console.error(`Error Docker Engine API: ${res.statusCode}`);
+                    console.error(`Docker API Error: ${res.statusCode} for container ${correctContainerName}`);
                     resolve(false);
                 }
             });
 
             clientReq.on('error', (err) => {
-                console.error("Error communicate with Docker Socket:", err);
+                console.error("Error communicating with Docker Socket:", err);
                 resolve(false);
             });
 
@@ -42,12 +63,11 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "Cannot restart the Container. Please notify the Host!" }, { status: 500 });
         }
 
-        // 2. Update time to MONGODB
-        await connectDB();
+        // 3. UPDATE PATCHING TIME IN MONGODB
         const currentTime = new Date();
         
         await Team.findOneAndUpdate(
-            { username: username },
+            { username: realUsername }, // Ensure we update using the exact physical username
             { $set: { [`lastPatched.${service}`]: currentTime } },
             { new: true }
         );
@@ -59,6 +79,7 @@ export async function POST(req: Request) {
         }, { status: 200 });
 
     } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        console.error("Container Restart API Error:", error);
+        return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
     }
 }
