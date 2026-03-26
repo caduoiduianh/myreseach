@@ -180,7 +180,7 @@ inet 192.168.56.102
 
 Cài package:
 
-\`\`\`bash sudo apt install docker.io docker-compose-v2 python3 pip git
+\`\`\`bash sudo apt install docker.io docker-compose-v2 python3-pip git
 -y
 
 ## Phân quyền Docker
