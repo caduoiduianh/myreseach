@@ -1,3 +1,4 @@
+import { balances } from "@/lib/ledger"
 import { currentMatch } from "@/lib/match"
 import { machineId } from "@/lib/roster"
 import bcrypt from "bcrypt"
@@ -39,6 +40,12 @@ export async function GET() {
       { $sort: { name: 1 } },
     ])
 
+    const board = await balances()
+    for (const t of teams) {
+      const row = board.get(String(t._id))
+      t.score = row?.score ?? 0
+      t.serviceStatus = row?.serviceStatus ?? {}
+    }
     return NextResponse.json({ success: true, teams })
   } catch (error) {
     console.error("Get teams error:", error)
@@ -107,7 +114,7 @@ export async function POST(request: Request) {
       team: {
         name: team.name,
         username: team.username,
-        score: team.score,
+        score: (await balances()).get(String(team._id))?.score ?? 0,
         flags: team.flags,
       },
     })

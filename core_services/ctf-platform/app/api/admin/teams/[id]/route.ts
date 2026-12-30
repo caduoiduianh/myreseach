@@ -1,3 +1,4 @@
+import { balances, record } from "@/lib/ledger"
 import { currentMatch } from "@/lib/match"
 import { transition } from "@/lib/match"
 import bcrypt from "bcrypt"
@@ -37,7 +38,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         id: team._id,
         name: team.name,
         username: team.username,
-        score: team.score,
+        score: (await balances()).get(String(team._id))?.score ?? 0,
         flags: team.flags,
       },
       flagDetails: flags,
@@ -58,7 +59,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
 
     const { id } = await params
-    const { name, username, password, score } = await request.json()
+    const { name, username, password, score, reason, previousScore } = await request.json()
 
     // Connect to database
     await connectToDatabase()
@@ -88,7 +89,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         team.password = await bcrypt.hash(password, 12)
         team.sessionVersion = (team.sessionVersion ?? 0) + 1
       }
-      if (score !== undefined) team.score = score
+      if (score !== undefined) {
+        if (!state.matchId || typeof reason !== "string" || !reason.trim() || reason.length > 300 ||
+            Math.abs(score) > 1e9) return Response.json({ message: "Supply an adjustment reason" }, { status: 400 })
+        const old = (await balances(state.matchId)).get(id)?.score ?? 0
+        if (previousScore !== old) return Response.json({ message: "Score changed. Refresh first." }, { status: 409 })
+        if (old !== score) await record({ _id: crypto.randomUUID(), kind: "adjustment", matchId: state.matchId,
+          at: new Date(), admin: account.username, teamId: id, points: score - old, reason: reason.trim() })
+      }
 
       await team.save()
 
@@ -106,7 +114,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           id: team._id,
           name: team.name,
           username: team.username,
-          score: team.score,
+          score: (await balances()).get(String(team._id))?.score ?? 0,
         },
       })
     })

@@ -1,3 +1,4 @@
+import { events } from "@/lib/ledger"
 import { matches, transition } from "@/lib/match"
 import { machineId, teamCount, validFlags } from "@/lib/roster"
 import bcrypt from "bcrypt"
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
       // First, clear any existing data
       await Team.deleteMany({})
       await Flag.deleteMany({})
+      await events().deleteMany({})
       await ChatMessage.deleteMany({}) // Clear all chat messages
 
       // Create teams with the provided data

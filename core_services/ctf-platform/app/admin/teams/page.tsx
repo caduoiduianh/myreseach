@@ -150,7 +150,7 @@ export default function AdminTeamsPage() {
     }
   }
 
-  const handleEditTeam = async (e: React.FormEvent) => {
+  const handleEditTeam = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!editingTeam) return
 
@@ -164,6 +164,8 @@ export default function AdminTeamsPage() {
           name: formData.name,
           username: formData.username,
           password: formData.password,
+          previousScore: editingTeam.score,
+          reason: new FormData(e.currentTarget).get("reason"),
           score: formData.score === editingTeam.score ? undefined : formData.score,
         }),
       })
@@ -394,6 +396,8 @@ export default function AdminTeamsPage() {
                           onChange={handleInputChange}
                           className="bg-gray-700 border-gray-600 text-white"
                         />
+                        {formData.score !== editingTeam.score && <Input name="reason" required maxLength={300}
+                          aria-label="Adjustment reason" placeholder="Reason for change" />}
                       </div>
                     ) : (
                       <div className="space-y-2">

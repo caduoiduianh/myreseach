@@ -1,3 +1,4 @@
+import { balances } from "@/lib/ledger"
 import { currentMatch } from "@/lib/match"
 import { roundAt, syncIssues } from "@/lib/flag-round"
 import { NextResponse } from "next/server"
@@ -39,7 +40,7 @@ export async function GET() {
     return NextResponse.json({
       authenticated: true,
       team: team.name,
-      score: team.score,
+      score: (await balances()).get(String(team._id))?.score ?? 0,
       flags: state.phase === "running" && errors && !errors.some(e => "team" + e.infraId === account.username) ? team.flags : [],
       submittedFlags: submittedFlags.map((flag) => ({
         value: flag.value,

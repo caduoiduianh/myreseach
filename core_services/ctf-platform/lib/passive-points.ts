@@ -1,7 +1,7 @@
 import { inSync, roundAt } from "./flag-round"
 import { withMatch } from "./match"
 import connectToDatabase from "./mongodb"
-import Team from "@/models/Team"
+import { record } from "./ledger"
 import Flag from "@/models/Flag"
 import { getCurrentConfig } from "./config"
 
@@ -66,7 +66,7 @@ export async function awardPassivePoints() {
 
     return await withMatch(async state => {
       const round = roundAt(state)
-      if (state.phase !== "running" || !inSync(state, round)) return { pointsAwarded: 0, skipped: true }
+      if (!state.matchId || state.phase !== "running" || !inSync(state, round)) return { pointsAwarded: 0, skipped: true }
       // Get all flags
       const flags = await Flag.find({ matchId: state.matchId, round })
 
@@ -80,10 +80,10 @@ export async function awardPassivePoints() {
 
         // If no other team has submitted this flag, award points to the owner
         if (otherTeamSubmissions.length === 0) {
-          const result = await Team.updateOne(
-            { _id: flag.teamId, flags: flag.value }, { $inc: { score: config.PASSIVE_POINTS_VALUE } },
-          )
-          if (result.matchedCount) pointsAwarded += config.PASSIVE_POINTS_VALUE
+          const applied = await record({ _id: state.matchId + ":passive:" + flag._id,
+            matchId: state.matchId, at: new Date(), kind: "passive",
+            teamId: flag.teamId, points: config.PASSIVE_POINTS_VALUE })
+          if (applied) pointsAwarded += config.PASSIVE_POINTS_VALUE
         }
       }
 
