@@ -52,73 +52,43 @@ export async function POST(request: Request) {
       )
     }
 
-    // Find the submitting team
-    const submittingTeam = await Team.findById(account.id)
-
-    if (!submittingTeam) {
-      return NextResponse.json({ message: "Team not found", success: false }, { status: 400 })
+    const self = flagDoc.owner === teamName
+    const owner = self ? null : await Team.findOne({ name: flagDoc.owner }).select("_id")
+    if (!self && !owner) {
+      return NextResponse.json({ success: false, message: "Owner unavailable" }, { status: 409 })
+    }
+    // Claim once per team. Include the value and owner so a rotation cannot
+    // attach this submission to the next flag occupying the same document.
+    const claim = await Flag.updateOne({
+      _id: flagDoc._id, value: flag, owner: flagDoc.owner,
+      "submissions.team": { $ne: teamName },
+    }, { $push: { submissions: { team: teamName, submittedAt: new Date() } } })
+    if (!claim.modifiedCount) {
+      return NextResponse.json({
+        message: "Flag expired or already submitted by your team.",
+        success: false, remaining: rateLimit.remaining,
+      }, { status: 400 })
     }
 
-    // Check if this team has already submitted this flag
-    const hasSubmitted = flagDoc.submissions.some((submission: { team: string }) => submission.team === teamName)
-
-    if (hasSubmitted) {
-      return NextResponse.json(
-        {
-          message: "Your team has already submitted this flag. Each team can only submit a specific flag once.",
-          success: false,
-          remaining: rateLimit.remaining,
-        },
-        { status: 400 },
-      )
-    }
-
-    // Find the flag owner team
-    const ownerTeam = await Team.findOne({ name: flagDoc.owner })
-
-    // Get current configuration
     const config = getCurrentConfig()
-
-    let message = ""
-    const success = true
-
-    // Update scores based on flag ownership using current configured values
-    if (flagDoc.owner === teamName) {
-      // Team submitted their own flag
-      submittingTeam.score += config.SELF_FLAG_POINTS
-      message = `You submitted your own flag! +${config.SELF_FLAG_POINTS} points`
-    } else {
-      // Team submitted another team's flag
-      submittingTeam.score += config.ATTACK_POINTS
-      ownerTeam.score -= config.DEFENSE_PENALTY
-      await ownerTeam.save()
-      message = `You submitted ${flagDoc.owner}'s flag! +${config.ATTACK_POINTS} points for you, -${config.DEFENSE_PENALTY} points for them`
-
-      // Send notification to the flag owner
-      void notify(ownerTeam._id.toString(), {
-        type: "flag-submission",
-        team: teamName,
-        flagOwner: flagDoc.owner,
+    const reward = self ? config.SELF_FLAG_POINTS : config.ATTACK_POINTS
+    const submittingTeam = await Team.findByIdAndUpdate(
+      account.id, { $inc: { score: reward } }, { new: true },
+    ).select("score")
+    if (!submittingTeam) throw new Error("Submitting team no longer exists")
+    let message = `You submitted your own flag! +${reward} points`
+    if (!self) {
+      const debit = await Team.updateOne({ _id: owner._id }, { $inc: { score: -config.DEFENSE_PENALTY } })
+      if (!debit.matchedCount) throw new Error("Owner no longer exists")
+      message = `You submitted ${flagDoc.owner}'s flag! +${reward} points for you, -${config.DEFENSE_PENALTY} points for them`
+      void notify(owner._id.toString(), {
+        type: "flag-submission", team: teamName, flagOwner: flagDoc.owner,
         timestamp: new Date().toISOString(),
       }).catch(() => console.error("Notification delivery failed"))
     }
 
-    // Add this team to the flag's submissions
-    flagDoc.submissions.push({
-      team: teamName,
-      submittedAt: new Date(),
-    })
-
-    await flagDoc.save()
-
-    // Save updated submitting team score
-    await submittingTeam.save()
-
     return NextResponse.json({
-      message,
-      success,
-      newScore: submittingTeam.score,
-      remaining: rateLimit.remaining,
+      message, success: true, newScore: submittingTeam.score, remaining: rateLimit.remaining,
     })
   } catch (error) {
     console.error("Flag submission error:", error)

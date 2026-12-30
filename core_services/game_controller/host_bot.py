@@ -134,6 +134,7 @@ def check_crypto(ip, team_id):
     except: return False
 
 def run_checks():
+    tick = int(time.time() // 30)
     if not DYNAMIC_TEAMS: return
     for team in DYNAMIC_TEAMS:
         t_name, i_id, ip = team["db_name"], team["infra_id"], team["ip"]
@@ -145,7 +146,7 @@ def run_checks():
         print(f"Team {t_name} | Web:{res['web']} | Cry:{res['crypto']} | Rev:{res['reverse']}")
         try:
             requests.post(f"{SCOREBOARD_API}/update-status", 
-                          json={"teamId": t_name, "services": res}, 
+                          json={"teamId": t_name, "services": res, "tick": tick},
                           headers=HEADERS, timeout=5)
         except: pass
 

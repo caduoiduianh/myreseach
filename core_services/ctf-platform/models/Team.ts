@@ -48,6 +48,7 @@ const TeamSchema = new Schema(
     },
 
     // 4. Last checking time
+    lastSlaTick: Number,
     lastChecked: {
       type: Date,
       default: Date.now

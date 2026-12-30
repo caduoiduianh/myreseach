@@ -75,19 +75,10 @@ export async function awardPassivePoints() {
 
       // If no other team has submitted this flag, award points to the owner
       if (otherTeamSubmissions.length === 0) {
-        // Find the owner team
-        const ownerTeam = await Team.findOne({ name: flag.owner })
-
-        if (ownerTeam) {
-          // Award configured passive points
-          ownerTeam.score += config.PASSIVE_POINTS_VALUE
-          await ownerTeam.save()
-          pointsAwarded += config.PASSIVE_POINTS_VALUE
-
-          console.log(
-            `Awarded ${config.PASSIVE_POINTS_VALUE} passive point(s) to ${flag.owner} for unsubmitted flag ${flag.value.substring(0, 8)}...`,
-          )
-        }
+        const result = await Team.updateOne(
+          { name: flag.owner }, { $inc: { score: config.PASSIVE_POINTS_VALUE } },
+        )
+        if (result.matchedCount) pointsAwarded += config.PASSIVE_POINTS_VALUE
       }
     }
 

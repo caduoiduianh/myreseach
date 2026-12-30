@@ -1,59 +1,34 @@
-import { NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
-import Team from "@/models/Team";
+import connect from "@/lib/mongodb"
+import Team from "@/models/Team"
 
-// Score configuration
-const POINTS_REWARD = 10;
-const POINTS_PENALTY = -50;
+const servicesList = ["web", "crypto", "reverse"]
 
-export async function POST(req: Request) {
-  try {
-    const token = req.headers.get("x-admin-token");
-    const validToken = process.env.ADMIN_SECRET_KEY;
-    if (!validToken || token !== validToken)  {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = await req.json();
-    const { teamId, services } = body;
-
-    if (!teamId || !services) {
-        return NextResponse.json({ error: "Missing data" }, { status: 400 });
-    }
-
-    await connectToDatabase();
-
-    let scoreChange = 0;
-
-    for (const [serviceName, isUp] of Object.entries(services as Record<string, boolean>)) {
-      if (isUp) {
-        scoreChange += POINTS_REWARD;
-      } else {
-        scoreChange += POINTS_PENALTY;
-      }
-    }
-
-    const updatedTeam = await Team.findOneAndUpdate(
-      { name: teamId },
-      {
-        $set: {
-            "serviceStatus": services,
-            "lastChecked": new Date()
-        },
-        $inc: { "score": scoreChange }
-      },
-      { new: true }
-    );
-
-    return NextResponse.json({
-        success: true,
-        team: teamId,
-        scoreChange: scoreChange,
-        newScore: updatedTeam ? updatedTeam.score : 0
-    });
-
-  } catch (error: any) {
-    console.error("Update Status Error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+export async function POST(request: Request) {
+  const secret = process.env.ADMIN_SECRET_KEY
+  if (!secret || request.headers.get("x-admin-token") !== secret) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 })
   }
+  const current = Math.floor(Date.now() / 30000)
+  const { teamId, services, tick = current } = await request.json().catch(() => null) ?? {}
+  if (typeof teamId !== "string" || !teamId || !services || Object.keys(services).length !== 3 ||
+      servicesList.some(key => typeof services[key] !== "boolean") ||
+      !Number.isSafeInteger(tick) || tick < 0 || tick > current + 1) {
+    return Response.json({ error: "Invalid status report" }, { status: 400 })
+  }
+
+  await connect()
+  const change = servicesList.reduce((sum, key) => sum + (services[key] ? 10 : -50), 0)
+  // Accept a team's latest check only once, including retries after a bot restart.
+  const updated = await Team.findOneAndUpdate({
+    name: teamId, $or: [{ lastSlaTick: { $exists: false } }, { lastSlaTick: { $lt: tick } }],
+  }, {
+    $set: { serviceStatus: services, lastChecked: new Date(), lastSlaTick: tick },
+    $inc: { score: change },
+  }, { new: true }).select("score")
+  const team = updated ?? await Team.findOne({ name: teamId }).select("score")
+  if (!team) return Response.json({ error: "Unknown team" }, { status: 404 })
+  return Response.json({
+    success: true, team: teamId, tick, applied: Boolean(updated),
+    scoreChange: updated ? change : 0, newScore: team.score,
+  })
 }

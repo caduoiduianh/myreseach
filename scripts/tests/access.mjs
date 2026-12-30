@@ -66,8 +66,19 @@ await api("restart", 429, { ...team, body })
 assert.deepEqual(readdirSync("/app/signals"), ["team1_web"])
 const flags = [randomUUID(), randomUUID(), randomUUID()]
 await api("internal/update-flag", 200, { headers: bot, body: { teamId: teams[1].name, flags } })
-await api("internal/update-status", 200, { headers: bot, body: { teamId: teams[1].name, services: { web:true, crypto:true, reverse:true } } })
-await api("submit-flag", 200, { ...team, body: { flag: flags[0] } })
+const statusBody = { teamId: teams[1].name, tick: Math.floor(Date.now() / 30000),
+  services: { web: true, crypto: true, reverse: true } }
+const retries = await Promise.all(Array.from({ length: 4 }, () =>
+  api("internal/update-status", 200, { headers: bot, body: statusBody })))
+assert.equal(retries.filter(r => r.data.applied).length, 1)
+assert.equal(retries.reduce((sum, r) => sum + r.data.scoreChange, 0), 30)
+await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, teamId: "absent" } })
+await api("internal/update-status", 400, { headers: bot, body: { ...statusBody, services: {} } })
+await Promise.all(flags.map(flag => api("submit-flag", 200, { ...team, body: { flag } })))
+await api("submit-flag", 400, { ...team, body: { flag: flags[0] } })
+const scores = (await api("scoreboard", 200)).data.scores
+assert.equal(scores.find(t => t.team === teams[0].name).score, 600)
+assert.equal(scores.find(t => t.team === teams[1].name).score, -120)
 await api("logout", 200, { ...team, method: "POST" })
 await api("check-auth", 401, team)
 await api("check-auth", 200, other)
