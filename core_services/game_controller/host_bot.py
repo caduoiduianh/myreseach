@@ -1,164 +1,106 @@
-import time
-import schedule
-import requests
-import socket
 import os
+from pathlib import Path
+import re
+import socket
+import time
 import uuid
 
-# CONFIGURATION
-HOST_IP = os.getenv("HOST_IP", "127.0.0.1") 
-NUM_TEAMS = int(os.getenv("NUM_TEAMS", 2)) 
-API_BASE = os.getenv("API_URL", "http://ctf_core:3000")
-SCOREBOARD_API = f"{API_BASE}/api/internal"
-ADMIN_TOKEN = os.environ["ADMIN_SECRET_KEY"]
+import requests
+import schedule
 
-HEADERS = {
-    "Content-type": "application/json",
-    "x-admin-token": ADMIN_TOKEN,
-    "Authorization": f"Bearer {ADMIN_TOKEN}"
-}
+NUM_TEAMS = int(os.environ["NUM_TEAMS"])
+SCOREBOARD_API = os.getenv("API_URL", "http://ctf_core:3000") + "/api/internal"
+HEADERS = {"x-admin-token": os.environ["ADMIN_SECRET_KEY"]}
+ROOT = Path("/challenges")
+READY = Path("/tmp/ctf-ready")
+SERVICES = ("web", "crypto", "reverse")
+FILES = ("web_flag.txt", "cry_flag.txt", "rev_flag.txt")
 
-# bot will look for this keyword to confirm the service is alive
-EXPECTED_REV_BANNER = "Welcome!" 
-
-DYNAMIC_TEAMS = [] 
-
-def wait_for_scoreboard():
-    print(f"[*] Waiting for Scoreboard API at ctf_core:3000...")
-    check_host = "ctf_core"
-    check_port = 3000
-    
-    while True:
-        try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.settimeout(2)
-            result = s.connect_ex((check_host, check_port))
-            s.close()
-            
-            if result == 0:
-                print("[+] Scoreboard is ONLINE! Starting Bot now...")
-                time.sleep(5) 
-                return
-        except Exception:
-            pass
-            
-        print("[-] Scoreboard loading, sleeping 5s...")
-        time.sleep(5)
 
 def fetch_teams_config():
-    global DYNAMIC_TEAMS
-    print("[*] Auto-syncing team names from Scoreboard...")
+    response = requests.get(f"{SCOREBOARD_API}/teams", headers=HEADERS, timeout=5)
+    response.raise_for_status()
+    rows = response.json()
+    if not 1 <= NUM_TEAMS <= 25 or not isinstance(rows, list) or len(rows) != NUM_TEAMS:
+        raise ValueError("Incomplete roster")
+    ids = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Invalid roster entry")
+        slot, team = row.get("infraId"), row.get("teamId")
+        if (type(slot) is not int or not 1 <= slot <= NUM_TEAMS or slot in ids
+                or not isinstance(team, str) or not re.fullmatch("[0-9a-f]{24}", team)
+                or team in ids.values()):
+            raise ValueError("Invalid or duplicate machine assignment")
+        ids[slot] = team
+    return [{"infraId": i, "teamId": ids[i]} for i in sorted(ids)]
+
+
+def flag_files(slot):
+    return [ROOT / f"team_{slot}" / name for name in FILES]
+
+
+def check_service(slot, service):
+    host = f"team{slot}_{service}"
     try:
-        r = requests.get(f"{API_BASE}/api/scoreboard", timeout=5)
-        if r.status_code == 200:
-            scores = r.json().get("scores", [])
-            parsed_teams = []
-            
-            for idx, team_info in enumerate(scores):
-                if idx >= NUM_TEAMS:
-                    break
-                
-                real_name = team_info.get("team", f"Team{idx+1}")
-                parsed_teams.append({
-                    "db_name": real_name, 
-                    "infra_id": idx + 1,  
-                    "ip": HOST_IP
-                })
-            
-            DYNAMIC_TEAMS = parsed_teams
-            print(f"[+] Auto-detected {len(DYNAMIC_TEAMS)} teams: {[t['db_name'] for t in DYNAMIC_TEAMS]}")
-            return
-    except Exception as e:
-        print(f"[-] Name synchronization error ({e}). Falling back to default names.")
-    
-    parsed_teams = []
-    for i in range(1, NUM_TEAMS + 1):
-        parsed_teams.append({
-            "db_name": f"Team{i}",
-            "infra_id": i,
-            "ip": HOST_IP
-        })
-    DYNAMIC_TEAMS = parsed_teams
+        if service == "web":
+            with requests.get(f"http://{host}:8000", timeout=3, allow_redirects=False, stream=True) as response:
+                return response.status_code == 200
+        port = 1337 if service == "reverse" else 9003
+        with socket.create_connection((host, port), timeout=3) as connection:
+            return service == "crypto" or b"Welcome!" in connection.recv(1024)
+    except (OSError, requests.RequestException):
+        return False
 
-def update_flags():
-    if not DYNAMIC_TEAMS: return
-    print(f"\n[*] Rotating flags at {time.ctime()}")
-    
-    for team in DYNAMIC_TEAMS:
-        infra_id = team["infra_id"]
-        f_web, f_cry, f_rev = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
-        
-        base_path = f"/challenges/team_{infra_id}"
-        try:
-            os.makedirs(base_path, exist_ok=True)
-            with open(f"{base_path}/web_flag.txt", "w") as f: f.write(f_web)
-            with open(f"{base_path}/cry_flag.txt", "w") as f: f.write(f_cry)
-            with open(f"{base_path}/rev_flag.txt", "w") as f: f.write(f_rev)
-            
-            # Sync to DB
-            payload = {"teamId": team["db_name"], "flags": [f_web, f_cry, f_rev]}
-            requests.post(f"{SCOREBOARD_API}/update-flag", json=payload, headers=HEADERS, timeout=5)
-        except Exception as e:
-            print(f" [!] Flag Sync Error Team {infra_id}: {e}")
 
-# SLA CHECKERS 
-def check_web(ip, team_id):
-    container_name = f"team{team_id}_web"
-    port = 8000 # Internal default port
-    try:
-        r = requests.get(f"http://{container_name}:{port}", timeout=3)
-        return r.status_code == 200
-    except: return False
+def preflight():
+    teams = fetch_teams_config()
+    for team in teams:
+        slot = team["infraId"]
+        for path in flag_files(slot):
+            if not path.is_file() or path.is_symlink() or not os.access(path, os.W_OK):
+                raise RuntimeError(f"Missing or unwritable flag mount: {path}")
+        for service in SERVICES:
+            if not check_service(slot, service):
+                raise RuntimeError(f"Service not ready: team{slot}_{service}")
+    return teams
 
-def check_reverse(ip, team_id):
-    container_name = f"team{team_id}_reverse"
-    port = 1337 # Internal default port
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(3)
-        s.connect((container_name, port))
-        banner = s.recv(1024).decode(errors='ignore')
-        s.close()
-        return EXPECTED_REV_BANNER in banner
-    except: return False
 
-def check_crypto(ip, team_id):
-    container_name = f"team{team_id}_crypto"
-    port = 9003 # Internal default port
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(3)
-        s.connect((container_name, port))
-        s.close()
-        return True
-    except: return False
+def update_flags(teams):
+    if fetch_teams_config() != teams:
+        raise RuntimeError("Roster changed. Stop and verify machine assignments.")
+    for team in teams:
+        values = [str(uuid.uuid4()) for _ in FILES]
+        for path, value in zip(flag_files(team["infraId"]), values):
+            with path.open("r+") as output:
+                output.write(value)
+                output.truncate()
+        requests.post(f"{SCOREBOARD_API}/update-flag", json={**team, "flags": values},
+                      headers=HEADERS, timeout=5).raise_for_status()
 
-def run_checks():
+
+def run_checks(teams):
     tick = int(time.time() // 30)
-    if not DYNAMIC_TEAMS: return
-    for team in DYNAMIC_TEAMS:
-        t_name, i_id, ip = team["db_name"], team["infra_id"], team["ip"]
-        res = {
-            "web": check_web(ip, i_id),
-            "crypto": check_crypto(ip, i_id),
-            "reverse": check_reverse(ip, i_id)
-        }
-        print(f"Team {t_name} | Web:{res['web']} | Cry:{res['crypto']} | Rev:{res['reverse']}")
-        try:
-            requests.post(f"{SCOREBOARD_API}/update-status", 
-                          json={"teamId": t_name, "services": res, "tick": tick},
-                          headers=HEADERS, timeout=5)
-        except: pass
+    for team in teams:
+        status = {key: check_service(team["infraId"], key) for key in SERVICES}
+        print(f"Machine {team['infraId']} | {status}")
+        requests.post(f"{SCOREBOARD_API}/update-status",
+                      json={**team, "services": status, "tick": tick},
+                      headers=HEADERS, timeout=5).raise_for_status()
 
-# --- MAIN ---
-wait_for_scoreboard()
-fetch_teams_config()
 
-# Adjusted timing to reduce log spam
-schedule.every(60).seconds.do(update_flags)
-schedule.every(30).seconds.do(run_checks)
-update_flags()
+def main():
+    READY.unlink(missing_ok=True)
+    teams = preflight()
+    update_flags(teams)
+    schedule.every(60).seconds.do(update_flags, teams)
+    schedule.every(30).seconds.do(run_checks, teams)
+    READY.touch()
+    print(f"Ready: {len(teams)} teams")
+    while True:
+        schedule.run_pending()
+        time.sleep(1)
 
-while True:
-    schedule.run_pending()
-    time.sleep(1)
+
+if __name__ == "__main__":
+    main()

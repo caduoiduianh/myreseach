@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { rename, writeFile } from "node:fs/promises"
 import { NextResponse } from "next/server"
 import { currentAccount } from "@/lib/session"
+import { machineId } from "@/lib/roster"
 import Team from "@/models/Team"
 
 const error = (status: number, message: string) => NextResponse.json({ error: message }, { status })
@@ -14,8 +15,7 @@ export async function POST(request: Request) {
     return error(400, "Invalid service")
   }
   if (Object.keys(body).some(k => k !== "service")) return error(403, "Target is assigned by the server")
-  const match = /^team([1-9]\d?)$/.exec(account.username)
-  if (!match || Number(match[1]) > Number(process.env.NUM_TEAMS || 0)) return error(403, "Unassigned team")
+  if (!machineId(account.username)) return error(403, "Unassigned team")
   const service = body.service
   const field = `lastPatched.${service}`
   const now = new Date()

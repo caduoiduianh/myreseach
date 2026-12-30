@@ -109,6 +109,11 @@ services:
     profiles: ["game_logic"] 
     build: ./core_services/game_controller
     container_name: ctf_bot
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ctf-ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 40
     environment:
       - API_URL=http://ctf_core:3000
       - ADMIN_SECRET_KEY=${{ADMIN_SECRET_KEY:?Missing controller key}}

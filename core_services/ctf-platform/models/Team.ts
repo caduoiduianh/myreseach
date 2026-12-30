@@ -8,6 +8,7 @@ const TeamSchema = new Schema(
       unique: true,
     },
     username: {
+      immutable: true,
       type: String,
       required: true,
       unique: true,

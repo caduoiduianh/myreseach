@@ -281,3 +281,11 @@ bash scripts/tests/restart.sh
 ```
 
 Bài thử restart dùng tiến trình ngủ để kiểm tra cơ chế chuyển tín hiệu. Cần tổng duyệt thêm với các dịch vụ thật, VPN, tài khoản SSH và VM khôi phục riêng.
+
+### Kiểm tra trước khi chạy bot
+
+Dùng đủ tài khoản từ `team1` đến `teamN` theo `NUM_TEAMS` (1–25). Tên hiển thị có thể đổi. Tài khoản gắn cố định với máy. Bot và API phải được cập nhật cùng nhau vì mỗi báo cáo dùng cả ID MongoDB của đội và số máy. Dừng bot trước khi thay danh sách đội hoặc sửa flag thủ công.
+
+Chạy `./ctf_manager.sh start` để sinh lại cấu hình Compose và khởi động hạ tầng. Chỉ khởi tạo dữ liệu cho giải mới. Nếu nâng cấp giải cũ, kiểm tra tài khoản và ba flag mỗi đội trước khi chạy `game-start`. Nếu danh sách chưa khớp, giữ nguyên dữ liệu và kiểm tra lại bản sao lưu cùng cấu hình. Khởi tạo lại sẽ xóa điểm.
+
+`game-start` chờ bot kiểm tra danh sách, ba tệp flag và ba dịch vụ web, crypto, reverse của từng đội, rồi đồng bộ lượt flag đầu tiên. Nếu thất bại, xem `docker compose logs game_bot`. Sau khi bắt đầu, dịch vụ hỏng được tính vào SLA. Chạy `python3 scripts/test_roster.py` để thử với 25 đội giả lập.

@@ -69,9 +69,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
 
     const oldName = team.name
-    // Update team fields if provided
+    if ((username !== undefined && username !== team.username) ||
+        (name !== undefined && (typeof name !== "string" || !name.trim()))) {
+      return NextResponse.json({ message: "Machine login is fixed. Provide a valid display name." }, { status: 400 })
+    }
     if (name !== undefined) team.name = name
-    if (username !== undefined) team.username = username
+
     if (password !== undefined && password !== "") {
       if (!validPassword(password)) {
         return NextResponse.json({ message: "Use at least 12 characters and at most 72 bytes" }, { status: 400 })
@@ -86,6 +89,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     // If name was changed, update flag ownership
     if (name !== undefined && name !== oldName) {
       await Flag.updateMany({ owner: oldName }, { owner: name })
+      await Flag.updateMany({ "submissions.team": oldName },
+        { $set: { "submissions.$[entry].team": name } }, { arrayFilters: [{ "entry.team": oldName }] })
     }
 
     return NextResponse.json({

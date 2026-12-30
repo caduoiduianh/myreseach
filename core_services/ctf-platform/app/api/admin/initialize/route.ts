@@ -1,3 +1,4 @@
+import { machineId, teamCount, validFlags } from "@/lib/roster"
 import bcrypt from "bcrypt"
 import { NextResponse } from "next/server"
 import { generateUUID } from "@/lib/uuid-generator"
@@ -31,20 +32,19 @@ export async function POST(request: Request) {
     const { teams, flagsPerTeam = 3 } = body
 
     // Validate teams data
-    if (!teams || !Array.isArray(teams) || teams.length === 0 || teams.length > 25 ||
-        !Number.isInteger(flagsPerTeam) || flagsPerTeam < 1 || flagsPerTeam > 100) {
+    if (!teams || !Array.isArray(teams) || teams.length === 0 || teams.length !== teamCount() || flagsPerTeam !== 3) {
       return NextResponse.json(
-        { success: false, message: "Invalid teams data. Expected an array of team objects." },
+        { success: false, message: "Provide exactly NUM_TEAMS teams with three flags each." },
         { status: 400 },
       )
     }
 
-    const validTeams = teams.every((t) => t && validPassword(t.password) && [t.name, t.username].every(
+    const validTeams = teams.every((t) => t && machineId(t.username) && validPassword(t.password) && [t.name, t.username].every(
       (field) => typeof field === "string" && field.trim().length > 0
     ))
     if (!validTeams || new Set(teams.map(t => t.name)).size !== teams.length ||
         new Set(teams.map(t => t.username)).size !== teams.length) {
-      return NextResponse.json({ success: false, message: "Invalid or duplicate team" }, { status: 400 })
+      return NextResponse.json({ success: false, message: "Use each login from team1 through teamN exactly once and unique team names." }, { status: 400 })
     }
 
     // Connect to the database
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     const prepared = []
     for (const team of teams) {
       const flags = team.flags ?? generateFlags(flagsPerTeam)
-      if (!Array.isArray(flags) || !flags.length || flags.length > 100) {
+      if (!validFlags(flags)) {
         return NextResponse.json({ success: false, message: "Invalid flag count" }, { status: 400 })
       }
       for (const flag of flags) {

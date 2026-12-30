@@ -48,7 +48,10 @@ function start_bot() {
     echo -e "${CYAN} [STEP 2] Starting Bot (Flag Rotator & Checker)...${NC}"
     cd "$ROOT_DIR" || exit
 
-    docker compose --profile game_logic up -d --build game_bot || return 1
+    docker compose --profile game_logic up -d --build --wait --wait-timeout 90 game_bot || {
+        echo "Bot not ready. Check docker compose logs game_bot"
+        return 1
+    }
     
     echo -e "${GREEN} ✅ BOT STARTED!${NC}"
     echo -e "   - View logs: ./ctf_manager.sh monitor"

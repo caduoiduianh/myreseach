@@ -18,14 +18,14 @@ async function api(path, status, { cookie = "", body, method = body ? "POST" : "
   checks++
   const value = res.headers.get("set-cookie") ?? ""
   const text = await res.text()
-  return { cookie: value.split(";")[0], value, data: text.startsWith("{") ? JSON.parse(text) : null }
+  return { cookie: value.split(";")[0], value, data: (text.startsWith("{") || text.startsWith("[")) ? JSON.parse(text) : null }
 }
 const bot = { "x-admin-token": process.env.ADMIN_SECRET_KEY }
 const admin = await api("admin/login", 200, { body: { username: "admin", password: process.env.TEST_PW } })
 assert.match(admin.value, /HttpOnly/i)
 assert.match(admin.value, /SameSite=Strict/i)
 const teams = [1, 2].map(i => ({ username: "team" + i, name: "Squad" + i, password: randomUUID() }))
-await api("admin/initialize", 200, { cookie: admin.cookie, body: { teams } })
+await api("admin/initialize", 200, { cookie: admin.cookie, body: { teams: [...teams].reverse() } })
 const first = await api("login", 200, { body: teams[0] })
 const other = await api("login", 200, { body: teams[0] })
 assert.ok(first.cookie !== other.cookie)
@@ -48,7 +48,19 @@ for (const path of ["internal/teams", "internal/update-flag", "internal/update-s
   const method = path.endsWith("teams") ? "GET" : "POST"
   for (const cookie of ["", first.cookie, admin.cookie]) await api(path, 401, { cookie, method })
 }
-await api("internal/teams", 200, { headers: bot })
+const roster = async () => (await api("internal/teams", 200, { headers: bot })).data
+const lineup = await roster()
+assert.deepEqual(lineup.map(t => [t.infraId, t.name]), [[1, "Squad1"], [2, "Squad2"]])
+assert.equal(lineup[1].teamId, list[1]._id)
+for (const bad of [[teams[0]], [teams[0], { ...teams[1], username: "team3" }],
+                   [teams[0], { ...teams[1], flags: [randomUUID()] }]]) {
+  await api("admin/initialize", 400, { cookie: admin.cookie, body: { teams: bad } })
+}
+assert.deepEqual(await roster(), lineup)
+await api(target, 400, { ...admin, method: "PUT", body: { username: "team3" } })
+teams[1].name = "Alpha"
+await api("admin/teams/" + lineup[1].teamId, 200, { ...admin, method: "PUT", body: { name: teams[1].name } })
+assert.deepEqual(await roster(), [lineup[0], { ...lineup[1], name: "Alpha" }])
 await api("admin/create-admin", 410, { method: "POST" })
 await api("admin/initialize", 401, { ...team, body: { teams } })
 await api("admin/initialize", 400, { cookie: admin.cookie, body: { teams: [teams[0], teams[0]] } })
@@ -65,14 +77,17 @@ await api("restart", 202, { ...team, body })
 await api("restart", 429, { ...team, body })
 assert.deepEqual(readdirSync("/app/signals"), ["team1_web"])
 const flags = [randomUUID(), randomUUID(), randomUUID()]
-await api("internal/update-flag", 200, { headers: bot, body: { teamId: teams[1].name, flags } })
-const statusBody = { teamId: teams[1].name, tick: Math.floor(Date.now() / 30000),
+await api("internal/update-flag", 404, { headers: bot, body: { ...lineup[1], infraId: 1, flags } })
+await api("internal/update-flag", 400, { headers: bot, body: { ...lineup[1], flags: flags.slice(1) } })
+await api("internal/update-flag", 200, { headers: bot, body: { ...lineup[1], flags } })
+const statusBody = { ...lineup[1], tick: Math.floor(Date.now() / 30000),
   services: { web: true, crypto: true, reverse: true } }
 const retries = await Promise.all(Array.from({ length: 4 }, () =>
   api("internal/update-status", 200, { headers: bot, body: statusBody })))
 assert.equal(retries.filter(r => r.data.applied).length, 1)
 assert.equal(retries.reduce((sum, r) => sum + r.data.scoreChange, 0), 30)
-await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, teamId: "absent" } })
+await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, infraId: 1 } })
+await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, teamId: "0".repeat(24) } })
 await api("internal/update-status", 400, { headers: bot, body: { ...statusBody, services: {} } })
 await Promise.all(flags.map(flag => api("submit-flag", 200, { ...team, body: { flag } })))
 await api("submit-flag", 400, { ...team, body: { flag: flags[0] } })
@@ -86,6 +101,8 @@ await api(target, 200, { cookie: admin.cookie, method: "PUT", body: { password: 
 await api("check-auth", 401, other)
 await api("login", 401, { body: teams[0] })
 await api("login", 200, { body: teams[1] })
+await api(target, 200, { ...admin, method: "DELETE" })
+await api("internal/teams", 409, { headers: bot })
 execFileSync("mongosh", ["--quiet", "--nodb", "--eval", `
 const lab = connect(process.env.MONGODB_URI)
 if (!lab.teams.find().toArray().every(t=>t.password.startsWith("$2"))) quit(1)
