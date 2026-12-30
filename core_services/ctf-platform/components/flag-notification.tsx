@@ -48,18 +48,7 @@ export function FlagNotificationSystem() {
       }
     }
 
-    eventSource.onerror = (error) => {
-      console.error("EventSource error:", error)
-      eventSource.close()
-
-      // Try to reconnect after 5 seconds
-      setTimeout(() => {
-        const newEventSource = new EventSource("/api/notifications")
-        eventSource.onmessage = eventSource.onmessage
-        eventSource.onerror = eventSource.onerror
-      }, 5000)
-    }
-
+    // EventSource reconnects automatically with the same handlers.
     return () => {
       eventSource.close()
     }

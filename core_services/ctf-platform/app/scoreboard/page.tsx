@@ -45,7 +45,7 @@ export default function ScoreboardPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [expandedTeam, setExpandedTeam] = useState<string | null>(null)
-  
+
   const router = useRouter()
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function ScoreboardPage() {
 
   const fetchScores = async () => {
     try {
-      
+
       const response = await fetch("/api/scoreboard", { cache: 'no-store' }) 
       const data = await response.json()
 
@@ -203,35 +203,35 @@ export default function ScoreboardPage() {
                         {expandedTeam === team.team && (
                            <div className="bg-gray-900/40 border-t border-gray-700/50 p-6 pl-16 animate-in slide-in-from-top-2 fade-in duration-200">
                                <div className="flex items-center gap-2 mb-4 text-sm font-semibold text-blue-400 uppercase tracking-wide">
-                                   <Shield size={16} /> Artifacts & Latest Patches
+                                   <Shield size={16} /> Original challenge files
                                </div>
-                               
+
                                <div className="flex flex-wrap gap-4">
                                    <DownloadButton 
                                       type="web" 
-                                      team={team.team} 
+
                                       label="Source Code" 
-                                      active={team.serviceStatus?.web} 
+                                      active={isAuthenticated}
                                       color="green"
                                    />
 
                                    <DownloadButton 
                                       type="crypto" 
-                                      team={team.team} 
+
                                       label="Script" 
-                                      active={team.serviceStatus?.crypto} 
+                                      active={isAuthenticated}
                                       color="purple"
                                    />
 
                                    <DownloadButton 
                                       type="rev" 
-                                      team={team.team} 
-                                      label="Binary" 
-                                      active={team.serviceStatus?.reverse} 
+
+                                      label="C source"
+                                      active={isAuthenticated}
                                       color="blue"
                                    />
                                </div>
-                               <p className="text-xs text-gray-500 mt-3 italic">* Download is only available when the service is UP (Green).</p>
+                               <p className="text-xs text-gray-500 mt-3 italic">Sign in as a team to download the original files. Team patches are private.</p>
                            </div>
                         )}
                       </div>
@@ -258,7 +258,7 @@ function StatusBadge({ name, active, icon }: { name: string; active?: boolean; i
   )
 }
 
-function DownloadButton({ type, team, label, active, color }: { type: string, team: string, label: string, active?: boolean, color: string }) {
+function DownloadButton({ type, label, active, color }: { type: string, label: string, active?: boolean, color: string }) {
     const isAvailable = active === true;
     const colorClasses: {[key: string]: string} = {
         green: "text-green-400 border-green-500/30 bg-green-900/20 hover:bg-green-500 hover:text-white",
@@ -276,7 +276,7 @@ function DownloadButton({ type, team, label, active, color }: { type: string, te
     }
 
     return (
-        <a href={`/api/download?type=${type}&team=${team}`} target="_blank" rel="noopener noreferrer">
+        <a href={`/api/download?type=${type}`} target="_blank" rel="noopener noreferrer">
             <Button variant="outline" size="sm" className={`border bg-opacity-20 ${colorClasses[color]} transition-all`}>
                 <span className="text-xs font-bold mr-2 uppercase bg-black/20 px-1.5 rounded">{type}</span>
                 {label}

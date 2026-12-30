@@ -160,7 +160,7 @@ export default function RulesPage() {
                   <li className="flex items-start">
                     <span className="text-green-400 mr-2">•</span>
                     <span>
-                      When you submit another team's flag, you gain{" "}
+                      When you submit another team&apos;s flag, you gain{" "}
                       <strong className="text-green-400">{configLoading ? "..." : config.ATTACK_POINTS} points</strong>,
                       and the team that owns the flag loses{" "}
                       <strong className="text-red-400">{configLoading ? "..." : config.DEFENSE_PENALTY} points</strong>.

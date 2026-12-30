@@ -17,7 +17,7 @@ type Team = {
   name: string
   username: string
   score: number
-  flags: string[]
+  flagCount: number
   createdAt: string
 }
 
@@ -251,7 +251,7 @@ export default function AdminTeamsPage() {
       username: team.username,
       password: "", // Don't populate password for security
       score: team.score,
-      flagsCount: team.flags.length,
+      flagsCount: team.flagCount,
     })
     setShowAddForm(false)
   }
@@ -372,9 +372,10 @@ export default function AdminTeamsPage() {
                         id="password"
                         name="password"
                         type="password"
+                        minLength={12}
                         value={formData.password}
                         onChange={handleInputChange}
-                        placeholder={editingTeam ? "Leave blank to keep current password" : "Enter password"}
+                        placeholder={editingTeam ? "Leave blank to keep current password" : "At least 12 characters, up to 72 bytes"}
                         required={!editingTeam}
                         className="bg-gray-700 border-gray-600 text-white"
                       />
@@ -470,7 +471,7 @@ export default function AdminTeamsPage() {
                       <td className="px-4 py-3 text-center font-bold">
                         <span className={team.score >= 0 ? "text-green-400" : "text-red-400"}>{team.score}</span>
                       </td>
-                      <td className="px-4 py-3 text-center text-gray-300">{team.flags.length}</td>
+                      <td className="px-4 py-3 text-center text-gray-300">{team.flagCount}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-2">
                           <Button

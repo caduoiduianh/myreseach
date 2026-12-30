@@ -155,19 +155,19 @@ export default function ScoreboardPage() {
                   {expandedTeam === team._id && (
                     <div className="bg-gray-800/50 border border-t-0 border-gray-700 rounded-b-lg p-6 animate-in fade-in slide-in-from-top-2">
                        <h4 className="text-sm font-semibold text-blue-400 mb-4 flex items-center gap-2 uppercase tracking-wide">
-                          <Shield size={16} /> Artifacts & Evidence ({team.name})
+                          <Shield size={16} /> Original challenge files
                        </h4>
                        
                        <div className="flex flex-wrap gap-4">
-                          <a href={`/api/download?type=rev&team=${team.name}`} target="_blank" rel="noopener noreferrer">
+                          <a href={`/api/download?type=rev`} target="_blank" rel="noopener noreferrer">
                               <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-blue-500">
                                  <span className="text-xs bg-blue-900/50 text-blue-400 px-1.5 py-0.5 rounded mr-2">Reverse</span>
-                                 Download Binary
+                                 C source
                                  <Download size={14} className="ml-2" />
                               </Button>
                           </a>
 
-                          <a href={`/api/download?type=web&team=${team.name}`} target="_blank" rel="noopener noreferrer">
+                          <a href={`/api/download?type=web`} target="_blank" rel="noopener noreferrer">
                               <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-green-500">
                                  <span className="text-xs bg-green-900/50 text-green-400 px-1.5 py-0.5 rounded mr-2">Web Exploitation</span>
                                  Source Code
@@ -175,7 +175,7 @@ export default function ScoreboardPage() {
                               </Button>
                           </a>
                           
-                          <a href={`/api/download?type=crypto&team=${team.name}`} target="_blank" rel="noopener noreferrer">
+                          <a href={`/api/download?type=crypto`} target="_blank" rel="noopener noreferrer">
                               <Button variant="outline" size="sm" className="bg-gray-900 border-gray-700 text-gray-300 hover:text-white hover:border-purple-500">
                                  <span className="text-xs bg-purple-900/50 text-purple-400 px-1.5 py-0.5 rounded mr-2">Crypto</span>
                                  Crypto Script
@@ -185,7 +185,7 @@ export default function ScoreboardPage() {
                        </div>
                        
                        <p className="text-xs text-gray-500 mt-3 italic">
-                          * Click to inspect the latest patched version submitted by this team.
+                          All teams receive the same original files. Team patches are private.
                        </p>
                     </div>
                   )}

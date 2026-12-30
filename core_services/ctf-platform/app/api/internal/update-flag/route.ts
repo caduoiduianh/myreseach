@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import Team from "@/models/Team";
-import Flag from "@/models/Flag"; 
+import Flag from "@/models/Flag";
 
 export async function POST(req: Request) {
   try {
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
 
     // 2. Get the data sent by the bot
     const body = await req.json();
-    const { teamId, flags } = body; 
+    const { teamId, flags } = body;
     const exactTeamName = teamId;
 
     if (!flags || !Array.isArray(flags)) {
@@ -24,11 +24,11 @@ export async function POST(req: Request) {
     // 3. Connecting to database
     await connectToDatabase();
 
-    // 4. Update Team Collection 
+    // 4. Update Team Collection
     if (flags.length > 0) {
         await Team.findOneAndUpdate(
-          { name: exactTeamName }, 
-          { $set: { "flags": flags } }, 
+          { name: exactTeamName },
+          { $set: { "flags": flags } },
           { new: true }
         );
     }
@@ -43,24 +43,24 @@ export async function POST(req: Request) {
             // Use updateOne to force overwrite
             await Flag.updateOne(
                 { _id: teamFlags[i]._id }, // Find the exactly flag
-                { 
-                    $set: { 
+                {
+                    $set: {
                         value: flags[i],    // Change new flag
                         submissions: []     // Delete all previous submission and return back to protected
-                    } 
+                    }
                 }
             );
             updatedCount++;
         }
     }
 
-    return NextResponse.json({ 
-        success: true, 
+    return NextResponse.json({
+        success: true,
         message: `Updated Flags for ${exactTeamName}. Modified: ${updatedCount}`
     });
 
   } catch (error: any) {
     console.error("Error of updated flag:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

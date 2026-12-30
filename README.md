@@ -254,3 +254,30 @@ Giữ các tệp này trong kho lưu trữ bảo mật. Chỉ cấp thông tin c
 - Thu hồi SSH key cũ ở các máy đã cấp quyền. Thay khóa máy chủ VPN và từng peer, gỡ cấu hình cũ, cấp lại từng người. Kiểm tra cả máy dự phòng.
 - Dùng VM sạch và volume mới cho bản này. Tạo lại tài khoản, đổi mật khẩu quản trị và DB, cấp lại token bot. MongoDB chỉ chạy script khởi tạo lúc volume trống. Không tái sử dụng volume cũ với thông tin mới hoặc chạy script seed trên DB có dữ liệu.
 - Kiểm tra bản sao phục hồi riêng và xác nhận thông tin cũ không còn đăng nhập được trước khi đưa vào sử dụng. Chưa có công cụ tự động chuyển dữ liệu trận cũ.
+
+## Phiên đăng nhập và vận hành trên mạng lab
+
+- Cài mới với Node 24 và MongoDB 7. Tài khoản đội dùng bcrypt. Mật khẩu phải có ít nhất 12 ký tự và không quá 72 byte. Dữ liệu đội dạng rõ từ bản cũ cần được cấp lại khi chuyển đổi. Không chạy Initialize trên trận đang diễn ra.
+- Mỗi lần đăng nhập tạo phiên riêng có hạn 12 giờ. Đăng xuất chỉ thu hồi phiên đó. Đổi mật khẩu của đội làm mất hiệu lực tất cả phiên của đội. Dùng tên tài khoản máy dạng `team1`, `team2` theo thứ tự đã tạo.
+- Dùng tên miền HTTPS riêng cho nền tảng, tách khỏi máy chủ dịch vụ thi đấu. Sau khi đặt reverse proxy nội bộ, khai báo `APP_ORIGIN` bằng URL gốc chính xác, không có dấu gạch chéo cuối và đặt `COOKIE_SECURE=true` trong `.env`. Cấu hình HTTP mặc định chỉ dành cho VM thử riêng. Chặn cổng nền tảng trực tiếp từ máy người chơi khi đã đặt proxy.
+- DB dùng mạng nội bộ riêng. Web không gắn Docker socket hay thư mục đội. Trang tải xuống chỉ phục vụ mã mẫu gốc cho tài khoản đã xác thực. SSH chỉ gắn ba thư mục mã. Các cổng đội và nền tảng chỉ công bố trên HOST_IP. Vẫn cần kiểm tra firewall và ACL theo từng peer trước giải.
+- Restart áp dụng cho chính đội đang đăng nhập và một trong ba dịch vụ. Web chỉ ghi tín hiệu vào volume riêng, giới hạn một yêu cầu mỗi 30 giây cho mỗi dịch vụ. PID 1 của dịch vụ đọc tín hiệu và Docker khởi động lại container theo chính sách restart. HTTP 202 chỉ xác nhận đã nhận yêu cầu. Kiểm tra trạng thái thực tế sau đó. Dùng Compose do script sinh để gắn `scripts/service_entry.sh` và volume tín hiệu.
+- Cần khởi tạo volume tín hiệu trống với đúng UID 1001 của web. Trên cài mới, Docker lấy quyền từ thư mục trong image. Không dùng chung volume giữa các giải.
+
+## Kiểm thử cho người phát triển
+
+Chạy tại thư mục gốc trên Linux với Node 24, Python bcrypt và Docker. Hai bài thử cuối dùng container MongoDB tạm, không nối mạng và không gắn volume dữ liệu giải.
+
+```bash
+python3 scripts/test_install.py
+cd core_services/ctf-platform
+npm ci --ignore-scripts
+npm run typecheck
+npm run lint
+npm run build
+cd ../..
+bash scripts/tests/run_access.sh
+bash scripts/tests/restart.sh
+```
+
+Bài thử restart dùng tiến trình ngủ để kiểm tra cơ chế chuyển tín hiệu. Cần tổng duyệt thêm với các dịch vụ thật, VPN, tài khoản SSH và VM khôi phục riêng.

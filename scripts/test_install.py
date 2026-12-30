@@ -41,6 +41,25 @@ class InstallationTest(unittest.TestCase):
         self.execute(sys.executable, "scripts/build_vpn.py")
         services = json.loads(self.execute(*config))["services"]
         self.assertEqual(len(services), 103)
+        core = services["ctf_core"]
+        self.assertEqual(core["user"], "1001:1001")
+        self.assertNotIn("docker.sock", json.dumps(services))
+        self.assertNotIn("team_data", json.dumps(core))
+        self.assertEqual(set(services["ctf_mongo"]["networks"]), {"database"})
+        self.assertNotIn("database", services["game_bot"]["networks"])
+        self.assertEqual(len(services["game_bot"]["volumes"]), 75)
+        for i in range(1, 26):
+            self.assertNotIn("_flag.txt", json.dumps(services[f"team{i}_box"]))
+            for kind in ("web", "crypto", "reverse"):
+                name = f"team{i}_{kind}"
+                service = services[name]
+                self.assertEqual(set(service["networks"]), {"arena"})
+                self.assertEqual(service["environment"]["SIGNAL_NAME"], name)
+                self.assertEqual(service["restart"], "unless-stopped")
+                mounts = {v["target"]: v for v in service["volumes"]}
+                self.assertTrue(mounts["/run/ctf-signals"]["read_only"])
+                self.assertTrue(mounts["/app/flag.txt"]["read_only"])
+                self.assertEqual(service["pids_limit"], 128)
         env = {k: v.get("environment", {}) for k, v in services.items()}
         self.assertTrue(env["game_bot"]["ADMIN_SECRET_KEY"] == env["ctf_core"]["ADMIN_SECRET_KEY"])
         self.assertNotIn(env["ctf_mongo"]["MONGO_INITDB_ROOT_PASSWORD"], env["ctf_core"]["MONGODB_URI"])
@@ -55,6 +74,10 @@ class InstallationTest(unittest.TestCase):
         marker = self.root / "team_data/team_1/web/local-edit"
         marker.write_text("preserve me")
         self.execute(*build)
+        self.assertEqual(marker.read_text(), "preserve me")
+        flag = self.root / "team_data/team_1/web_flag.txt"
+        flag.rename(flag.with_suffix(".bak"))
+        self.execute(*build, success=False)
         self.assertEqual(marker.read_text(), "preserve me")
         (self.root / ".env").rename(self.root / "disabled")
         self.execute(*config, success=False)

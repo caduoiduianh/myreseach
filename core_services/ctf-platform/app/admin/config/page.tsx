@@ -350,7 +350,7 @@ export default function AdminConfigPage() {
                         onChange={(e) => handleInputChange("ATTACK_POINTS", e.target.value)}
                         className="bg-gray-700 border-gray-600 text-white"
                       />
-                      <p className="text-xs text-gray-400">Points gained when attacking another team's flag</p>
+                      <p className="text-xs text-gray-400">Points gained when attacking another team&apos;s flag</p>
                     </div>
 
                     <div className="space-y-2">
@@ -531,7 +531,7 @@ export default function AdminConfigPage() {
                     <li className="flex items-start">
                       <Zap className="h-4 w-4 text-orange-400 mr-2 mt-0.5 flex-shrink-0" />
                       <span>
-                        Passive points interval changes will restart the passive points system if it's running
+                        Passive points interval changes will restart the passive points system if it&apos;s running
                       </span>
                     </li>
                     <li className="flex items-start">

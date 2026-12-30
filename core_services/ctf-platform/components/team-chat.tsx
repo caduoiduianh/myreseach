@@ -116,7 +116,7 @@ export function TeamChat({ teamName }: { teamName: string }) {
         show: true,
         type: "error",
         title: "Message Failed",
-        message: error.message || "Failed to send message. Please try again.",
+        message: (error instanceof Error ? error.message : "Message failed") || "Failed to send message. Please try again.",
       })
     } finally {
       setLoading(false)

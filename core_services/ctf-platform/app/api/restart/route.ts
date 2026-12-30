@@ -1,85 +1,40 @@
-import { NextResponse } from 'next/server';
-import http from 'http';
-import connectDB from '@/lib/mongodb';
-import Team from '@/models/Team';
+import { randomUUID } from "node:crypto"
+import { rename, writeFile } from "node:fs/promises"
+import { NextResponse } from "next/server"
+import { currentAccount } from "@/lib/session"
+import Team from "@/models/Team"
 
-export async function POST(req: Request) {
-    try {
-        const body = await req.json();
-        
-        // We only need the username (display name sent from frontend) and service.
-        // We intentionally ignore the potentially incorrect 'containerName' sent by the frontend.
-        const { username: frontendName, service } = body;
+const error = (status: number, message: string) => NextResponse.json({ error: message }, { status })
 
-        if (!frontendName || !service) {
-            return NextResponse.json({ error: "Missing required information (username, service)!" }, { status: 400 });
-        }
-
-        // 1. CONNECT TO DB AND RESOLVE THE VIRTUAL NAME TO THE REAL PHYSICAL USERNAME
-        await connectDB();
-        
-        // Find the team in the DB (supports finding by either 'name' or 'username' to be safe)
-        const team = await Team.findOne({
-            $or: [{ username: frontendName }, { name: frontendName }]
-        });
-
-        if (!team) {
-            return NextResponse.json({ error: `Team not found in database: ${frontendName}` }, { status: 404 });
-        }
-
-        // Extract the real base username (e.g., "team1")
-        const realUsername = team.username; 
-        
-        // AUTOMATICALLY ASSEMBLE THE 100% ACCURATE CONTAINER NAME
-        // Format: <team_username>_<service_name> (e.g., "team1_web")
-        const correctContainerName = `${realUsername}_${service}`; 
-
-        // 2. CALL DOCKER SOCKET TO RESTART THE CONTAINER
-        const restartSuccess = await new Promise((resolve) => {
-            const options = {
-                socketPath: '/var/run/docker.sock',
-                path: `/containers/${correctContainerName}/restart`,
-                method: 'POST',
-            };
-
-            const clientReq = http.request(options, (res) => {
-                if (res.statusCode === 204) {
-                    resolve(true); // Successfully restarted
-                } else {
-                    console.error(`Docker API Error: ${res.statusCode} for container ${correctContainerName}`);
-                    resolve(false);
-                }
-            });
-
-            clientReq.on('error', (err) => {
-                console.error("Error communicating with Docker Socket:", err);
-                resolve(false);
-            });
-
-            clientReq.end();
-        });
-
-        if (!restartSuccess) {
-            return NextResponse.json({ error: "Cannot restart the Container. Please notify the Host!" }, { status: 500 });
-        }
-
-        // 3. UPDATE PATCHING TIME IN MONGODB
-        const currentTime = new Date();
-        
-        await Team.findOneAndUpdate(
-            { username: realUsername }, // Ensure we update using the exact physical username
-            { $set: { [`lastPatched.${service}`]: currentTime } },
-            { new: true }
-        );
-
-        return NextResponse.json({ 
-            success: true, 
-            message: `System ${service.toUpperCase()} has restarted successfully!`,
-            patchedTime: currentTime 
-        }, { status: 200 });
-
-    } catch (error: any) {
-        console.error("Container Restart API Error:", error);
-        return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
-    }
+export async function POST(request: Request) {
+  const account = await currentAccount("team")
+  if (!account) return error(401, "Sign in as a team")
+  const body = await request.json().catch(() => null)
+  if (!body || typeof body.service !== "string" || !["web", "crypto", "reverse"].includes(body.service)) {
+    return error(400, "Invalid service")
+  }
+  if (Object.keys(body).some(k => k !== "service")) return error(403, "Target is assigned by the server")
+  const match = /^team([1-9]\d?)$/.exec(account.username)
+  if (!match || Number(match[1]) > Number(process.env.NUM_TEAMS || 0)) return error(403, "Unassigned team")
+  const service = body.service
+  const field = `lastPatched.${service}`
+  const now = new Date()
+  const team = await Team.findOneAndUpdate({
+    _id: account.id, username: account.username,
+    $or: [{ [field]: { $exists: false } }, { [field]: { $lte: new Date(now.getTime() - 30000) } }],
+  }, { $set: { [field]: now } })
+  if (!team) return error(429, "Wait 30 seconds before requesting another restart")
+  const target = `${account.username}_${service}`
+  const marker = `/app/signals/${target}`
+  const requestId = randomUUID()
+  try {
+    const temp = marker + "." + requestId
+    await writeFile(temp, requestId + "\n", { flag: "wx", mode: 0o644 })
+    await rename(temp, marker)
+    console.info("restart requested", { target, requestId })
+    return NextResponse.json({ success: true, message: "Restart requested. Check service status on the scoreboard." }, { status: 202 })
+  } catch {
+    await Team.updateOne({ _id: account.id, [field]: now }, { $unset: { [field]: 1 } })
+    return error(503, "Restart signal unavailable")
+  }
 }

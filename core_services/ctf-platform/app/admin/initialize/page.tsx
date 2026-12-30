@@ -16,7 +16,7 @@ export default function AdminInitializePage() {
   const [isInitialized, setIsInitialized] = useState(false)
   const [initData, setInitData] = useState<any>(null)
   const [teamsConfig, setTeamsConfig] = useState("[]")
-  const [flagsPerTeam, setFlagsPerTeam] = useState(5)
+  const [flagsPerTeam, setFlagsPerTeam] = useState(3)
   const [alert, setAlert] = useState<{
     show: boolean
     type: "error" | "success" | "warning" | "info"
@@ -177,7 +177,7 @@ export default function AdminInitializePage() {
                       className="h-64 font-mono text-sm bg-gray-700 border-gray-600 text-white"
                     />
                     <p className="text-xs text-gray-400">
-                      Enter teams as a JSON array with name, username, and password for each team.
+                      Enter teams as a JSON array with name, username, and password (12 characters minimum, 72 bytes maximum) for each team.
                     </p>
                   </div>
 

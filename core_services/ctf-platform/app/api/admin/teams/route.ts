@@ -1,5 +1,6 @@
+import bcrypt from "bcrypt"
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount, validPassword } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
 import Team from "@/models/Team"
 import Flag from "@/models/Flag"
@@ -21,8 +22,8 @@ function generateFlags(count: number): string[] {
 export async function GET() {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -30,7 +31,11 @@ export async function GET() {
     await connectToDatabase()
 
     // Get all teams
-    const teams = await Team.find({}).sort({ name: 1 })
+    const teams = await Team.aggregate([
+      { $project: { name: 1, username: 1, score: 1, createdAt: 1, serviceStatus: 1, lastPatched: 1,
+        flagCount: { $size: { $ifNull: ["$flags", []] } } } },
+      { $sort: { name: 1 } },
+    ])
 
     return NextResponse.json({ success: true, teams })
   } catch (error) {
@@ -43,17 +48,17 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
     const { name, username, password, flagsCount = 5 } = await request.json()
 
     // Validate input
-    if (!name || !username || !password) {
+    if (!name || !username || !validPassword(password) || !Number.isInteger(flagsCount) || flagsCount < 1 || flagsCount > 100) {
       return NextResponse.json(
-        { message: "Name, username, and password are required", success: false },
+        { message: "Check the name, username, password (12 characters to 72 bytes) and flag count (1–100)", success: false },
         { status: 400 },
       )
     }
@@ -77,13 +82,13 @@ export async function POST(request: Request) {
     const team = await Team.create({
       name,
       username,
-      password,
+      password: await bcrypt.hash(password, 12),
       score: 0,
       flags,
     })
 
     // Create flag documents
-    const flagDocs = flags.map((flag) => ({
+    const flagDocs = flags.map((flag: string) => ({
       value: flag,
       owner: team.name,
       submissions: [], // Initialize with empty submissions array

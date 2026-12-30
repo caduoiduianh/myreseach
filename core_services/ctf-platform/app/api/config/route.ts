@@ -16,7 +16,6 @@ export async function GET() {
       {
         success: false,
         message: "Failed to get configuration",
-        error: error.message,
       },
       { status: 500 },
     )

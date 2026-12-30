@@ -13,3 +13,23 @@ jobs:
       - run: bash -n ctf_manager.sh
       - run: python3 -m pip install bcrypt
       - run: python3 scripts/test_install.py
+  platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: core_services/ctf-platform
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm run lint
+          npm run build
+      - run: bash scripts/tests/run_access.sh
+      - run: bash scripts/tests/restart.sh

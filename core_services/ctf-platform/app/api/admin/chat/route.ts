@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
 import ChatMessage from "@/models/ChatMessage"
 
@@ -7,8 +7,8 @@ import ChatMessage from "@/models/ChatMessage"
 export async function GET() {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -29,7 +29,6 @@ export async function GET() {
       {
         success: false,
         message: "An error occurred fetching chat logs",
-        error: error.message,
       },
       { status: 500 },
     )
@@ -40,8 +39,8 @@ export async function GET() {
 export async function DELETE(request: Request) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -71,7 +70,6 @@ export async function DELETE(request: Request) {
       {
         success: false,
         message: "An error occurred deleting the chat message",
-        error: error.message,
       },
       { status: 500 },
     )
