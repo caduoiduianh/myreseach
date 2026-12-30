@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Configuration
-ROOT_DIR="/home/ctf/Host_Competition"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 GREEN='\033[0;32m'
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
@@ -13,6 +13,10 @@ function start_infra() {
     cd "$ROOT_DIR" || exit
 
     echo -e "${GREEN} [STEP 0] Generating Infrastructure Blueprints...${NC}"
+    if [[ ! -f .env ]]; then
+        echo "Missing .env. See README.md for installation or migration."
+        return 1
+    fi
     python3 scripts/build_infra.py
     
     if [ $? -ne 0 ]; then
@@ -20,8 +24,11 @@ function start_infra() {
         exit 1
     fi
 
+    python3 scripts/build_vpn.py || return 1
+    docker compose --profile game_logic config --quiet || return 1
+    docker compose -f docker-compose-wg.yml config --quiet || return 1
     echo -e "${GREEN} [STEP 1] Starting Core Infrastructure...${NC}"
-    docker compose up -d --build --remove-orphans
+    docker compose up -d --build
     
     if [ $? -ne 0 ]; then
         echo -e "${RED} [!] FATAL ERROR: Core Infrastructure failed to start! Please check the Docker logs above.${NC}"
@@ -29,25 +36,11 @@ function start_infra() {
     fi
 
     echo -e "${CYAN} [STEP 1.5] Generating & Starting Wireguard VPN...${NC}"
-    # --- BẢN FIX ÁN MẠNG: CHỈ GIẾT MÌNH VPN, KHÔNG DOWN TOÀN DỰ ÁN ---
-    docker rm -f ctf_vpn > /dev/null 2>&1
-    sudo rm -rf vpn_data/
-    
-    python3 scripts/build_vpn.py
-    
-    if [ $? -ne 0 ]; then
-        echo -e "${RED} [!] Failed to generate VPN configs. Please check the errors above.${NC}"
-        exit 1
-    fi
-
-    # Chỉ up thêm VPN vào chung mạng, không đụng chạm dàn Core
-    docker compose -f docker-compose-wg.yml up -d
+    docker compose -f docker-compose-wg.yml up -d || return 1
 
     echo -e "${GREEN} ✅ INFRASTRUCTURE & VPN ARE READY!${NC}"
-    echo -e "   - Admin Platform : http://192.168.56.102:3000/admin"
-    echo -e "   - Main Platform  : http://192.168.56.102:3000"
-    echo -e "   - VPN Management : http://192.168.56.102:51821 (WG-Easy UI)"
-    echo -e "   - Action: Please go to Admin Platform and Initialize Competition NOW."
+    echo "Platform port 3000. VPN management on 127.0.0.1:51821."
+    echo "Initialize only for a new competition. Reinitialization clears scores."
 }
 
 # 2. START BOT ONLY (Game Logic)
@@ -55,8 +48,7 @@ function start_bot() {
     echo -e "${CYAN} [STEP 2] Starting Bot (Flag Rotator & Checker)...${NC}"
     cd "$ROOT_DIR" || exit
 
-    docker rm -f ctf_bot > /dev/null 2>&1
-    docker compose --profile game_logic up -d --build game_bot
+    docker compose --profile game_logic up -d --build game_bot || return 1
     
     echo -e "${GREEN} ✅ BOT STARTED!${NC}"
     echo -e "   - View logs: ./ctf_manager.sh monitor"
@@ -66,8 +58,8 @@ function start_bot() {
 function stop_bot() {
     echo -e "${YELLOW} Stopping Bot...${NC}"
     cd "$ROOT_DIR" || exit
-    docker compose stop game_bot
-    echo -e "Bot stopped. Scoreboard is frozen."
+    docker compose stop game_bot || return 1
+    echo -e "Bot stopped. Other scoring routes remain active."
 }
 
 # 4. BOT LOGS
@@ -106,7 +98,10 @@ case "$1" in
     game-start) start_bot ;;
     game-stop)  stop_bot ;;
     monitor)    monitor ;;
-    stop)       destroy_all ;;
+    stop)       cd "$ROOT_DIR" || exit 1
+                docker compose --profile game_logic stop &&
+                docker compose -f docker-compose-wg.yml stop ;;
+    destroy)    destroy_all ;;
     status)     docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" ;;
-    *)          echo "Usage: $0 {start|game-start|game-stop|monitor|stop|status}" ;;
+    *)          echo "Usage: $0 {start|game-start|game-stop|monitor|stop|destroy|status}" ;;
 esac

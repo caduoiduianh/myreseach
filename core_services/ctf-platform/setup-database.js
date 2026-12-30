@@ -1,20 +1,18 @@
-// MongoDB setup script for Attack and Defense CTF Platform
-// Run this script with: mongosh --file setup-database.js
-
-// Database configuration
+// Only run on a fresh database in the MongoDB initialization container.
+const adminHash = process.env.ADMIN_PASSWORD_HASH
+const appPassword = process.env.MONGO_APP_PASSWORD
+if (!/^\$2[aby]\$12\$[./A-Za-z0-9]{53}$/.test(adminHash || "") ||
+    !/^[a-f0-9]{48}$/.test(appPassword || "")) {
+  throw new Error("Missing or invalid installation credentials")
+}
 const dbName = "ctf-platform"
-
-// Import the db object
-const db = db.getSiblingDB(dbName)
-
-// Clear existing collections
-db.teams.drop()
-db.flags.drop()
-db.chatMessages.drop()
-db.admins.drop()
+const platform = db.getSiblingDB(dbName)
+if (platform.getCollectionNames().length || platform.getUser("ctf_app")) {
+  throw new Error("Refusing to initialize an existing database")
+}
 
 // Create collections with validation
-db.createCollection("teams", {
+platform.createCollection("teams", {
   validator: {
     $jsonSchema: {
       bsonType: "object",
@@ -45,7 +43,7 @@ db.createCollection("teams", {
   },
 })
 
-db.createCollection("flags", {
+platform.createCollection("flags", {
   validator: {
     $jsonSchema: {
       bsonType: "object",
@@ -68,7 +66,7 @@ db.createCollection("flags", {
   },
 })
 
-db.createCollection("chatMessages", {
+platform.createCollection("chatmessages", {
   validator: {
     $jsonSchema: {
       bsonType: "object",
@@ -91,7 +89,7 @@ db.createCollection("chatMessages", {
   },
 })
 
-db.createCollection("admins", {
+platform.createCollection("admins", {
   validator: {
     $jsonSchema: {
       bsonType: "object",
@@ -111,22 +109,20 @@ db.createCollection("admins", {
 })
 
 // Create indexes
-db.teams.createIndex({ name: 1 }, { unique: true })
-db.teams.createIndex({ username: 1 }, { unique: true })
-db.flags.createIndex({ value: 1 }, { unique: true })
-db.admins.createIndex({ username: 1 }, { unique: true })
+platform.teams.createIndex({ name: 1 }, { unique: true })
+platform.teams.createIndex({ username: 1 }, { unique: true })
+platform.flags.createIndex({ value: 1 }, { unique: true })
+platform.admins.createIndex({ username: 1 }, { unique: true })
 
-// Create default admin account with plaintext password
-// We'll handle password hashing in the application
-db.admins.insertOne({
+platform.admins.insertOne({
   username: "admin",
-  password: "REDACTED", // Plaintext password for initial login
+  password: adminHash,
   createdAt: new Date(),
   updatedAt: new Date(),
 })
-
+platform.createUser({
+  user: "ctf_app",
+  pwd: appPassword,
+  roles: [{ role: "readWrite", db: dbName }],
+})
 print("Database setup complete!")
-print("Default admin credentials:")
-print("Username: admin")
-print("Password: REDACTED")
-print("The password will be automatically hashed on first login.")

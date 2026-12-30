@@ -7,8 +7,8 @@ export async function POST(req: Request) {
   try {
     // 1. Checking security key (Token)
     const token = req.headers.get("x-admin-token");
-    const validToken = process.env.ADMIN_SECRET_KEY || "REDACTED";
-    if (token !== validToken) {
+    const validToken = process.env.ADMIN_SECRET_KEY;
+    if (!validToken || token !== validToken) {
       return NextResponse.json({ error: "Unauthorized Your Team" }, { status: 401 });
     }
 
