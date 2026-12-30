@@ -37,6 +37,14 @@ export async function POST(request: Request) {
       )
     }
 
+    const validTeams = teams.every((t) => t && [t.name, t.username, t.password].every(
+      (field) => typeof field === "string" && field.trim().length > 0
+    ))
+    if (!validTeams || new Set(teams.map(t => t.name)).size !== teams.length ||
+        new Set(teams.map(t => t.username)).size !== teams.length) {
+      return NextResponse.json({ success: false, message: "Invalid or duplicate team" }, { status: 400 })
+    }
+
     // Connect to the database
     await connectToDatabase()
 
@@ -49,17 +57,6 @@ export async function POST(request: Request) {
     const createdTeams = []
 
     for (const teamData of teams) {
-      // Validate team data
-      if (!teamData.name || !teamData.username || !teamData.password) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Each team must have a name, username, and password.",
-          },
-          { status: 400 },
-        )
-      }
-
       // Generate flags for this team if not provided
       const flags = teamData.flags || generateFlags(flagsPerTeam)
 

@@ -1,24 +1,23 @@
-import os
+from lab_config import topology
 
-HOST_IP = os.getenv("HOST_IP", "192.168.2.100") # Normal Wi-Fi
-# HOST_IP = os.getenv("HOST_IP", "172.20.10.3") # Apple hotspot
+_, HOST_IP = topology()
 
 def generate_wg_compose():
     yaml_content = f"""version: '3.8'
 
 services:
   ctf_vpn:
-    image: ghcr.io/wg-easy/wg-easy
+    image: ghcr.io/wg-easy/wg-easy:14
     container_name: ctf_vpn
     environment:
       - WG_HOST={HOST_IP}
-      - PASSWORD_HASH=REDACTED  # Password for VPN management interface
+      - PASSWORD_HASH=${{WG_PASSWORD_HASH:?Missing VPN password hash}}
       - WG_PORT=51820
     volumes:
       - ./vpn_data:/etc/wireguard
     ports:
       - "51820:51820/udp"
-      - "51821:51821/tcp" # Port for Web Management Interface
+      - "127.0.0.1:51821:51821/tcp" # Port for Web Management Interface
     restart: unless-stopped
     cap_add:
       - NET_ADMIN

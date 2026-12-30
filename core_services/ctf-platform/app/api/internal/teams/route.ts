@@ -7,10 +7,10 @@ import connectDB from "../../../../lib/mongodb";
 export async function GET() {
   try {
     await connectDB();
-    const headersList = headers();
+    const headersList = await headers();
     const token = headersList.get("x-admin-token");
     
-    if (token !== process.env.ADMIN_TOKEN) {
+    if (!process.env.ADMIN_SECRET_KEY || token !== process.env.ADMIN_SECRET_KEY) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
