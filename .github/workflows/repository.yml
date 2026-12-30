@@ -36,3 +36,4 @@ jobs:
       - run: node scripts/tests/holds.mjs
       - run: bash scripts/tests/run_access.sh
       - run: bash scripts/tests/restart.sh
+      - run: bash scripts/tests/backup.sh

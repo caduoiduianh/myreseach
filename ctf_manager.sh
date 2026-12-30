@@ -8,6 +8,13 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
+build_flags=(--build)
+vpn_flags=()
+if [[ ${CTF_OFFLINE:-0} == 1 ]]; then
+    build_flags=(--no-build --pull never)
+    vpn_flags=(--no-build --pull never)
+fi
+
 # 1. START INFRASTRUCTURE ONLY (Web + DB + Challenges + Auto-configure VPN)
 function start_infra() {
     cd "$ROOT_DIR" || exit
@@ -28,7 +35,7 @@ function start_infra() {
     docker compose --profile game_logic config --quiet || return 1
     docker compose -f docker-compose-wg.yml config --quiet || return 1
     echo -e "${GREEN} [STEP 1] Starting Core Infrastructure...${NC}"
-    docker compose up -d --build
+    docker compose up -d "${build_flags[@]}"
     
     if [ $? -ne 0 ]; then
         echo -e "${RED} [!] FATAL ERROR: Core Infrastructure failed to start! Please check the Docker logs above.${NC}"
@@ -36,7 +43,7 @@ function start_infra() {
     fi
 
     echo -e "${CYAN} [STEP 1.5] Generating & Starting Wireguard VPN...${NC}"
-    docker compose -f docker-compose-wg.yml up -d --wait --wait-timeout 90 || return 1
+    docker compose -f docker-compose-wg.yml up -d "${vpn_flags[@]}" --wait --wait-timeout 90 || return 1
 
     echo -e "${GREEN} ✅ INFRASTRUCTURE & VPN ARE READY!${NC}"
     echo "Admin 127.0.0.1:3000. VPN management 127.0.0.1:51821. Players 10.8.0.1:3000 over VPN."
@@ -48,7 +55,7 @@ function start_bot() {
     echo -e "${CYAN} [STEP 2] Starting Bot (Flag Rotator & Checker)...${NC}"
     cd "$ROOT_DIR" || exit
 
-    docker compose --profile game_logic up -d --build --wait --wait-timeout 90 game_bot || {
+    docker compose --profile game_logic up -d "${build_flags[@]}" --wait --wait-timeout 90 game_bot || {
         echo "Bot not ready. Check docker compose logs game_bot"
         return 1
     }

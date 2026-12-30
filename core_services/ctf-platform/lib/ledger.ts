@@ -52,9 +52,9 @@ export async function history(matchId: string) {
   return rows.sort((a, b) => a.at.getTime() - b.at.getTime())
 }
 
-export async function replay(matchId: string) {
+export function rebuild(entries: Entry[]) {
   const board: Board = new Map()
-  for (const row of await history(matchId)) apply(board, row)
+  for (const row of entries) apply(board, row)
   return board
 }
 
@@ -75,7 +75,7 @@ export async function balances(id?: string): Promise<Board> {
   }
   const matchId = id ?? state?.matchId
   if (!matchId) return new Map()
-  if (shared.projection?.id !== matchId) shared.projection = { id: matchId, data: replay(matchId) }
+  if (shared.projection?.id !== matchId) shared.projection = { id: matchId, data: history(matchId).then(rebuild) }
   const projection = shared.projection
   try {
     return await projection.data

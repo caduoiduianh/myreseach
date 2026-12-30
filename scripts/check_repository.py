@@ -3,9 +3,9 @@ from pathlib import PurePosixPath
 import subprocess
 import sys
 
-excluded = {".aws", ".codex", ".agents", "secrets", "ssh_keys", "wireguard",
+excluded = {"audit", ".aws", ".codex", ".agents", "secrets", "ssh_keys", "wireguard",
             "vpn_data", "team_data", "venv", ".venv", "node_modules", ".next"}
-forbidden = {"id_rsa", "id_ed25519", "flag.txt", "docker-compose.yml", "docker-compose-wg.yml"}
+forbidden = {"TIEN_DO.md", "db.gz", "files.tar.gz", "id_rsa", "id_ed25519", "flag.txt", "docker-compose.yml", "docker-compose-wg.yml"}
 bad = []
 paths = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
 for name in filter(None, paths):

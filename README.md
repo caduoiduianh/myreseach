@@ -1,227 +1,8 @@
-> **Chỉ thử nghiệm trong VM lab cô lập.** Nếu đã dùng bản cũ, thu hồi khóa và thay thông tin đăng nhập trên máy chủ trước khi cho người chơi kết nối. Việc cập nhật mã nguồn không thay thông tin đã cấp. Xem hướng dẫn chuyển đổi ở cuối tài liệu.
+# CTF nội bộ · Attack & Defense và King of the Hill
 
-# Hướng Dẫn Setup Môi Trường AWD CTF Từ A-Z (Dành cho Tester & Report Writer)
+Bản thử nghiệm cho 2–25 đội, tối đa bốn người mỗi đội. Dùng một tiến trình Next.js, MongoDB 7, bộ điều khiển A&D và cổng WireGuard. KoTH dùng trọng tài xác minh thủ công. Mỗi lần chỉ vận hành một trận. Dùng VM Linux riêng với mạng lab tách biệt. Không chuyển tiếp cổng từ Internet. Không đặt dữ liệu cá nhân, mã nguồn riêng hoặc khóa dùng thật trong lab.
 
-Tài liệu này hướng dẫn chi tiết cách dựng máy ảo, cấu hình mạng và triển
-khai hệ thống Attack & Defense CTF.\
-Yêu cầu đọc kỹ phần **Cấu hình mạng (Network)** để tránh lỗi không truy
-cập được nền tảng.
-
-------------------------------------------------------------------------
-
-# BƯỚC 1 & 2: Chuẩn Bị Công Cụ & Hệ Điều Hành
-
-Chúng ta sẽ chạy hệ thống trên máy ảo để đảm bảo môi trường sạch, an
-toàn và không làm rác máy thật.
-
-## 1. Tải phần mềm giả lập (VirtualBox)
-
-Trang tải:
-
-https://www.virtualbox.org/wiki/Downloads
-
-Tải:
-
--   **Windows hosts** (Windows)
--   **macOS / Intel hosts** (Mac)
-
-------------------------------------------------------------------------
-
-## 2. Tải Hệ điều hành (Ubuntu Server 22.04 LTS)
-
-Trang tải:
-
-https://releases.ubuntu.com/22.04/
-
-Tìm phần **Server install image** và tải file:
-
-ubuntu-22.04.X-live-server-amd64.iso
-
-Dung lượng khoảng **2GB**.
-
- **Lưu ý quan trọng**
-
-BẮT BUỘC tải **Ubuntu Server**
-
-KHÔNG tải **Ubuntu Desktop**
-
-Lý do:
-
--   Desktop dùng GUI
--   tốn RAM + CPU
--   chạy nhiều Docker container sẽ treo máy thật
-
-------------------------------------------------------------------------
-
-# BƯỚC 3: Tạo Máy Ảo & Cấu Hình Network
-
-## 3.1 Tạo máy ảo
-
-Trong VirtualBox:
-
-1.  Nhấn **New**
-2.  Đặt tên:
-
-CTF_Server
-
-3.  Chọn file ISO:
-
-ubuntu-22.04-live-server-amd64.iso
-
-4.  Cấu hình tài nguyên
-
-Khuyến nghị:
-
-RAM: 4096 MB\
-CPU: 2--4 cores
-
-5.  Next → Finish
-
-**Chưa Start ngay**
-
-------------------------------------------------------------------------
-
-## 3.2 Cấu hình Network (RẤT QUAN TRỌNG)
-
-Chuột phải máy ảo → **Settings → Network**
-
-### Adapter 1
-
-Attached to: **NAT**
-
-Mục đích:
-
--   cho VM ra Internet
--   tải docker
--   git clone repo
-
-------------------------------------------------------------------------
-
-### Adapter 2
-
-Tick:
-
-Enable Network Adapter
-
-Chọn:
-
-Host-only Adapter
-
-Mục đích:
-
--   tạo mạng nội bộ giữa
-    -   máy thật
-    -   máy ảo
-
-IP thường dạng:
-
-192.168.56.x
-
-------------------------------------------------------------------------
-
-### Vì sao không dùng Bridge
-
-Bridge phụ thuộc Wifi:
-
--   đổi mạng → đổi IP
--   hệ thống CTF dễ lỗi
-
-**Host-only + NAT = ổn định nhất**
-
-------------------------------------------------------------------------
-
-Sau khi xong:
-
-OK → Start VM
-
-Cài Ubuntu và nhớ:
-
--   tạo username
--   tạo password
--   tick **OpenSSH Server**
-
-------------------------------------------------------------------------
-
-# BƯỚC 4: Fix Lỗi Network (dhclient Trick)
-
-Sau khi login Ubuntu:
-
-```bash
-sudo dhclient
-```
-
-Lệnh này ép hệ thống xin lại IP cho tất cả network adapter.
-
-## Kiểm tra IP
-
-```bash
-ip a
-```
-
-Bạn sẽ thấy:
-
-lo → localhost (bỏ qua)
-
-enp0s3 → NAT
-
-Ví dụ:
-
-inet 10.0.2.15
-
- Không dùng IP này để truy cập web.
-
-enp0s8 → Host-only
-
-Ví dụ:
-
-inet 192.168.56.102
-
- Đây là IP cần dùng.
-
-------------------------------------------------------------------------
-
-# BƯỚC 5: Cài Môi Trường
-
-```bash
-sudo apt update && sudo apt upgrade -y
-```
-
-Cài package:
-
-```bash
-sudo apt install docker.io docker-compose-v2 python3-bcrypt git -y
-```
-
-## Phân quyền Docker
-
-```bash
-sudo usermod -aG docker "$USER"
-newgrp docker
-```
-
-## Clone repository
-
-```bash
-git clone https://github.com/caduoiduianh/myreseach.git
-```
-
-------------------------------------------------------------------------
-
-# BƯỚC 6: Truy Cập Trạm Điều Khiển
-
-```bash
-cd myreseach
-```
-
-Cấp quyền chạy:
-
-```bash
-chmod +x ctf_manager.sh
-```
-
-------------------------------------------------------------------------
-
-# BƯỚC 7: Vận Hành Hệ Thống
+Trước khi mở giải, kiểm tra đủ [quyền VPN](#phân-quyền-vpn-cho-tối-đa-25-đội), thử lại lịch thi đấu trên đúng phần cứng, thử phục hồi sang máy khác và đối chiếu điểm. Các bài CI dùng dữ liệu tạm. Chưa có chứng nhận tải cho cả cụm dịch vụ thực tế.
 
 ## Cài mới trong VM lab
 
@@ -245,7 +26,7 @@ Giữ các tệp này trong kho lưu trữ bảo mật. Chỉ cấp thông tin c
 
 1. Mở http://127.0.0.1:3000 trên máy điều hành. Đăng nhập quản trị tại `/admin/login`. **Initialize xóa dữ liệu trận trước**. Chỉ nhập danh sách đội khi tạo trận mới, đúng thứ tự máy và số đội đã cấu hình. Với ba dịch vụ, chọn ba flag mỗi đội.
 2. Giao diện VPN chỉ lắng nghe trên `127.0.0.1:51821` của VM. Dùng đường hầm quản trị nếu cần. Tạo và cấp riêng từng peer.
-3. Kiểm tra trạng thái đội rồi chạy `./ctf_manager.sh game-start`. Theo dõi bằng `./ctf_manager.sh monitor`. Sửa mã trong các thư mục con của `~/work` qua SSH của đội. Kiểm tra lại dịch vụ sau restart.
+3. Với KoTH, bỏ qua bot và làm theo mục [King of the Hill](#king-of-the-hill). Với A&D, kiểm tra trạng thái đội rồi chạy `./ctf_manager.sh game-start`. Theo dõi bằng `./ctf_manager.sh monitor`. Sửa mã trong các thư mục con của `~/work` qua SSH của đội. Kiểm tra lại dịch vụ sau restart.
 4. `game-stop` chỉ dừng bot. `stop` dừng container và giữ dữ liệu. `destroy` có xác nhận và xóa dữ liệu, volume cùng cấu hình VPN. Sao lưu trước. Không dùng destroy để cập nhật phiên bản.
 
 ## Khi đã có hệ thống cũ
@@ -266,7 +47,7 @@ Giữ các tệp này trong kho lưu trữ bảo mật. Chỉ cấp thông tin c
 
 ## Kiểm thử cho người phát triển
 
-Chạy tại thư mục gốc trên Linux với Node 24, Python bcrypt và Docker. Hai bài thử cuối dùng container MongoDB tạm, không nối mạng và không gắn volume dữ liệu giải.
+Chạy tại thư mục gốc trên Linux với Node 24, Python bcrypt, requests và Docker. Ba bài thử cuối dùng container MongoDB tạm, không nối mạng và không gắn volume dữ liệu giải.
 
 ```bash
 python3 scripts/test_install.py
@@ -276,8 +57,10 @@ npm run typecheck
 npm run lint
 npm run build
 cd ../..
+node scripts/tests/holds.mjs
 bash scripts/tests/run_access.sh
 bash scripts/tests/restart.sh
+bash scripts/tests/backup.sh
 ```
 
 Bài thử restart dùng tiến trình ngủ để kiểm tra cơ chế chuyển tín hiệu. Cần tổng duyệt thêm với các dịch vụ thật, VPN, tài khoản SSH và VM khôi phục riêng.
@@ -340,3 +123,61 @@ Chọn KoTH khi khởi tạo đội và mở trận từ trang quản trị. M�
 - Mỗi giây giữ mỗi mục tiêu được 1 điểm. Cộng theo mili giây, bằng điểm cùng hạng. KoTH không tính flag, SLA hay điểm thụ động.
 - Trọng tài có thể trả về trung lập hoặc báo offline. Cả hai thao tác xóa chủ và mã. Đưa online trở lại ở trạng thái trung lập.
 - Pause dừng đồng hồ và việc chuyển quyền. Freeze chỉ giữ nguyên bảng công khai. End chốt điểm và công khai kết quả. Kiểm tra từng khoảng giữ tại `/api/admin/ledger` trước khi mở trận mới.
+
+## Vận hành khi ngắt Internet
+
+Trên VM Linux sạch đã có Docker Engine, Compose v2, WireGuard, nftables, Python 3, bcrypt và requests, dùng cùng thư mục dự án và cùng số đội từ lúc chuẩn bị đến khi thi. Tạo thông tin đăng nhập một lần như trên. Khi còn Internet, chạy các lệnh sau trước lần khởi động đầu tiên.
+
+```bash
+python3 scripts/build_infra.py
+python3 scripts/build_vpn.py
+docker compose --profile game_logic pull --ignore-buildable
+docker compose --profile game_logic build
+docker compose -f docker-compose-wg.yml pull
+```
+
+Lưu mã commit và danh sách image kèm ID trên máy điều hành. Giữ bản sao image dành cho VM dự phòng cùng kiến trúc. Tắt đường ra Internet của VM, giữ mạng lab và chạy như sau.
+
+```bash
+export CTF_OFFLINE=1
+./ctf_manager.sh start
+```
+
+Biến này yêu cầu Compose chỉ dùng image có sẵn. Đặt lại trong mỗi phiên shell, kể cả khi gọi `game-start`. Nếu thiếu image, dừng và bổ sung đúng phiên bản trong giai đoạn chuẩn bị. Xác nhận giờ trên máy chủ, kiểm tra web quản trị ở loopback và kiểm thử đường VPN trước khi cấp tài khoản. Không để máy chủ tự ngủ trong trận.
+
+## Xuất kết quả và sao lưu
+
+Sau Pause hoặc End, vào Admin → Scoreboard. CSV chứa điểm trực tiếp và điểm tính lại từng đội. JSON có thêm lịch sử sự kiện và khoảng giữ mục tiêu. Kiểm tra từng cặp `score` và `replayed`. Khi có chênh lệch, giữ nguyên dữ liệu, tạm dừng và điều tra. Tệp quản trị có thể chứa lý do điều chỉnh và điểm chưa công bố khi Freeze.
+
+Để tạo bản sao nguội, chọn thư mục riêng ngoài repo trên ổ đã mã hóa. Tài khoản thực hiện cần đọc được cả dữ liệu VPN. Sau khi dừng mọi người ghi, chỉ bật lại DB và chờ sẵn sàng.
+
+```bash
+./ctf_manager.sh stop
+docker compose up -d --no-build --pull never ctf_mongo
+bash scripts/backup.sh /mnt/ctf-protected
+```
+
+Chỉ sử dụng thư mục sao lưu có đủ `SHA256SUMS`, `db.gz` và `files.tar.gz`. Tệp chứa thông tin đăng nhập, khóa VPN, mã đội và dữ liệu giải. Bảo vệ bản sao và lưu checksum riêng trên thiết bị tin cậy. Không đưa vào Git. Bản sao bỏ qua các phiên đăng nhập. Khởi động lại theo chế độ offline, không Initialize. Với A&D, chờ bot kiểm tra trước khi tiếp tục.
+
+## Phục hồi trên VM sạch
+
+1. Cô lập VM dự phòng. Giữ máy chính ngắt khỏi mạng thi. Dùng cùng mã nguồn, tên thư mục Compose, địa chỉ lab, phiên bản image và volume mới. Kiểm tra `sha256sum -c SHA256SUMS` trong thư mục sao lưu đã xác thực. Dừng nếu có lỗi.
+2. Trong bản checkout sạch chưa có .env, secrets, team_data hoặc vpn_data, đặt `BACKUP` trỏ đến thư mục sao lưu tuyệt đối. Khôi phục với quyền quản trị để giữ chủ tệp. Kiểm tra các tệp trước khi bật dịch vụ.
+
+```bash
+tar --keep-old-files -xzpf "$BACKUP/files.tar.gz"
+python3 scripts/build_infra.py
+python3 scripts/build_vpn.py
+docker compose up -d --no-build --pull never ctf_mongo
+```
+
+3. Chờ MongoDB khởi tạo xong. Chỉ trên volume mới với dữ liệu mặc định, dùng lệnh sau để thay các collection khởi tạo bằng bản sao. Tham số `--drop` xóa collection đích. Tuyệt đối không chạy trên máy chính hoặc DB đã có trận.
+
+```bash
+docker compose exec -T ctf_mongo sh -ec '
+  exec mongorestore --archive --gzip --drop --stopOnError --nsInclude="ctf-platform.*" \
+    --username=admin --password="$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase=admin
+' < "$BACKUP/db.gz"
+```
+
+4. Kiểm tra số bản ghi được khôi phục, chạy offline và đăng nhập lại. Không Initialize. Đối chiếu thời gian, trạng thái, JSON, bản vá, tệp flag và từng peer với kết quả trước sự cố. Xác minh lại danh tính máy SSH qua kênh quản trị nếu host key thay đổi. Chỉ cho người chơi kết nối sau khi xác nhận máy cũ đã ngắt và dữ liệu khớp. Nếu khôi phục lỗi, cô lập máy dự phòng và giữ bản sao gốc.
