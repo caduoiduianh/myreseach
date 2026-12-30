@@ -52,12 +52,16 @@ class InstallationTest(unittest.TestCase):
         self.assertEqual(set(services["ctf_mongo"]["networks"]), {"database"})
         self.assertNotIn("database", services["game_bot"]["networks"])
         self.assertEqual(len(services["game_bot"]["volumes"]), 75)
+        addresses = dict(item.split("=", 1) if "=" in item else item.split(":", 1)
+                         for item in services["game_bot"]["extra_hosts"])
+        self.assertEqual(len(addresses), 75)
         for i in range(1, 26):
             self.assertNotIn("_flag.txt", json.dumps(services[f"team{i}_box"]))
             for kind in ("web", "crypto", "reverse"):
                 name = f"team{i}_{kind}"
                 service = services[name]
                 self.assertEqual(set(service["networks"]), {"arena"})
+                self.assertEqual(addresses[name], service["networks"]["arena"]["ipv4_address"])
                 self.assertEqual(service["environment"]["SIGNAL_NAME"], name)
                 self.assertEqual(service["restart"], "unless-stopped")
                 mounts = {v["target"]: v for v in service["volumes"]}

@@ -47,6 +47,13 @@ def generate_yaml():
         f"      - ./team_data/team_{i}/{kind}_flag.txt:/challenges/team_{i}/{kind}_flag.txt"
         for i in range(1, NUM_TEAMS + 1) for kind in ("web", "rev", "cry")
     )
+    # A crashed service drops out of Docker DNS while it restarts. Its fixed
+    # arena address must remain checkable throughout the entire SLA tick.
+    checker_hosts = "\n".join(
+        f'      - "team{i}_{service}=172.25.{i}.{suffix}"'
+        for i in range(1, NUM_TEAMS + 1)
+        for service, suffix in (("web", 11), ("reverse", 12), ("crypto", 13))
+    )
     ssh_networks = "\n".join(
         f"  ssh{i}:\n    name: ctf_ssh{i}\n    internal: true\n    ipam:\n      config:\n        - subnet: 172.27.{i}.0/29"
         for i in range(1, NUM_TEAMS + 1)
@@ -140,6 +147,8 @@ services:
       - NUM_TEAMS={NUM_TEAMS}
     volumes:
 {flag_mounts}
+    extra_hosts:
+{checker_hosts}
     networks: [control, arena]
     depends_on:
       - ctf_core
