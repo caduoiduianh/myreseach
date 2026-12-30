@@ -23,6 +23,7 @@ type TeamScore = {
 }
 
 export default function ScoreboardPage() {
+  const [lastSync, setLastSync] = useState("")
   const [koth, setKoth] = useState(false)
   const [teams, setTeams] = useState<TeamScore[]>([])
   const [loading, setLoading] = useState(true)
@@ -37,6 +38,7 @@ export default function ScoreboardPage() {
           const sortedTeams = rankTeams<TeamScore>(data.teams)
           setKoth(data.mode === "koth")
           setTeams(sortedTeams)
+          setLastSync(new Date().toLocaleTimeString())
         }
       }
     } catch (error) {
@@ -82,7 +84,7 @@ export default function ScoreboardPage() {
                    </h1>
                    <p className="text-gray-400 text-sm mt-1 flex items-center gap-2">
                       <Activity className="h-3 w-3 text-green-500 animate-pulse" />
-                      Last updated: {new Date().toLocaleTimeString()}
+                      {lastSync ? "Last updated " + lastSync : "Connecting…"}
                    </p>
                 </div>
              </div>

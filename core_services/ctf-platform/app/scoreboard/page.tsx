@@ -53,7 +53,7 @@ export default function ScoreboardPage() {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const response = await fetch("/api/check-auth")
+        const response = await fetch("/api/check-auth?presence=1", { cache: "no-store" })
         const data = await response.json()
         setIsAuthenticated(response.ok && data.authenticated)
       } catch (error) {
@@ -96,10 +96,11 @@ export default function ScoreboardPage() {
   }
 
   useEffect(() => {
+    if (koth) return
     fetchScores()
     const intervalId = setInterval(fetchScores, 3000)
     return () => clearInterval(intervalId)
-  }, [])
+  }, [koth])
 
 
   const handleBackClick = () => {
