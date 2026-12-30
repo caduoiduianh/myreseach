@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
 import ChatMessage from "@/models/ChatMessage"
 
@@ -7,8 +7,8 @@ import ChatMessage from "@/models/ChatMessage"
 export async function GET() {
   try {
     // Check if user is authenticated
-    const teamCookie = cookies().get("team")
-    if (!teamCookie) {
+    const account = await currentAccount("team")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -30,12 +30,12 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     // Check if user is authenticated
-    const teamCookie = cookies().get("team")
-    if (!teamCookie) {
+    const account = await currentAccount("team")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const teamName = teamCookie.value
+    const teamName = account.name
     const { nickname, message } = await request.json()
 
     // Validate input

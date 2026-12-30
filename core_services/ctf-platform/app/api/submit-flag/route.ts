@@ -1,23 +1,25 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
 import Team from "@/models/Team"
 import Flag from "@/models/Flag"
-import { sendNotificationToTeam } from "../notifications/route"
+import { notify } from "@/lib/notifications"
 import { checkRateLimit, formatTimeRemaining } from "@/lib/rate-limiter"
 import { getCurrentConfig } from "@/lib/config"
 
 export async function POST(request: Request) {
   try {
     // Check if user is authenticated
-    const teamCookie = cookies().get("team")
+    const account = await currentAccount("team")
 
-    if (!teamCookie) {
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated", success: false }, { status: 401 })
     }
 
-    const teamName = teamCookie.value
+    const teamName = account.name
     const { flag } = await request.json()
+
+    if (typeof flag !== "string" || !flag) return NextResponse.json({ success: false }, { status: 400 })
 
     // Check rate limit
     const rateLimit = checkRateLimit(teamName)
@@ -51,14 +53,14 @@ export async function POST(request: Request) {
     }
 
     // Find the submitting team
-    const submittingTeam = await Team.findOne({ name: teamName })
+    const submittingTeam = await Team.findById(account.id)
 
     if (!submittingTeam) {
       return NextResponse.json({ message: "Team not found", success: false }, { status: 400 })
     }
 
     // Check if this team has already submitted this flag
-    const hasSubmitted = flagDoc.submissions.some((submission) => submission.team === teamName)
+    const hasSubmitted = flagDoc.submissions.some((submission: { team: string }) => submission.team === teamName)
 
     if (hasSubmitted) {
       return NextResponse.json(
@@ -93,13 +95,12 @@ export async function POST(request: Request) {
       message = `You submitted ${flagDoc.owner}'s flag! +${config.ATTACK_POINTS} points for you, -${config.DEFENSE_PENALTY} points for them`
 
       // Send notification to the flag owner
-      sendNotificationToTeam(flagDoc.owner, {
+      void notify(ownerTeam._id.toString(), {
         type: "flag-submission",
         team: teamName,
         flagOwner: flagDoc.owner,
-        flagValue: flag,
         timestamp: new Date().toISOString(),
-      })
+      }).catch(() => console.error("Notification delivery failed"))
     }
 
     // Add this team to the flag's submissions

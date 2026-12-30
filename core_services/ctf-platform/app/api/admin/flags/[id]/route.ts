@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
 import Flag from "@/models/Flag"
 import Team from "@/models/Team"
 
 // Get a specific flag
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const id = params.id
+    const { id } = await params
 
     // Connect to database
     await connectToDatabase()
@@ -36,15 +36,15 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 // Update a flag
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const id = params.id
+    const { id } = await params
     const { value, owner } = await request.json()
 
     // Connect to database
@@ -104,15 +104,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // Delete a flag
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const id = params.id
+    const { id } = await params
 
     // Connect to database
     await connectToDatabase()

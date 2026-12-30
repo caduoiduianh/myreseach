@@ -26,7 +26,7 @@ export default function Home() {
                 <CardDescription className="text-gray-400">Access your team dashboard</CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-gray-300">Login to submit flags and view your team's status</p>
+                <p className="text-gray-300">Login to submit flags and view your team&apos;s status</p>
               </CardContent>
               <CardFooter>
                 <Link href="/login" className="w-full">
@@ -63,7 +63,7 @@ export default function Home() {
                     • Submit your own flag: <span className="text-green-400">+10 points</span>
                   </li>
                   <li>
-                    • Submit another team's flag: <span className="text-green-400">+200 points</span> for you,{" "}
+                    • Submit another team&apos;s flag: <span className="text-green-400">+200 points</span> for you,{" "}
                     <span className="text-red-400">-50 points</span> for them
                   </li>
                   <li>• Each team can submit a specific flag only once</li>

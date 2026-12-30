@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
 import Flag from "@/models/Flag"
 import Team from "@/models/Team"
@@ -10,8 +10,8 @@ import { generateUUID } from "@/lib/uuid-generator"
 export async function GET() {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -32,8 +32,8 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 

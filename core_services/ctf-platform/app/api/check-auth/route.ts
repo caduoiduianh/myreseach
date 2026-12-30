@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
 import Team from "@/models/Team"
 import Flag from "@/models/Flag"
@@ -7,22 +7,21 @@ import Flag from "@/models/Flag"
 export async function GET() {
   try {
     // Check if user is authenticated
-    const teamCookie = cookies().get("team")
+    const account = await currentAccount("team")
 
-    if (!teamCookie) {
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const teamName = teamCookie.value
+    const teamName = account.name
 
     // Connect to database
     await connectToDatabase()
 
     // Get team data
-    const team = await Team.findOne({ name: teamName })
+    const team = await Team.findById(account.id)
 
     if (!team) {
-      cookies().delete("team")
       return NextResponse.json({ message: "Team not found" }, { status: 401 })
     }
 

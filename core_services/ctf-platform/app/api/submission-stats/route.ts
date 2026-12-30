@@ -18,7 +18,7 @@ export async function GET() {
     const stats = teams.map((team) => {
       // Count flags submitted by this team
       const submittedCount = flags.reduce((count, flag) => {
-        const hasSubmitted = flag.submissions.some((sub) => sub.team === team.name)
+        const hasSubmitted = flag.submissions.some((sub: { team: string }) => sub.team === team.name)
         return hasSubmitted ? count + 1 : count
       }, 0)
 
@@ -27,7 +27,7 @@ export async function GET() {
 
       // Count flags owned by this team that were captured by others
       const capturedCount = flags.reduce((count, flag) => {
-        if (flag.owner === team.name && flag.submissions.some((sub) => sub.team !== team.name)) {
+        if (flag.owner === team.name && flag.submissions.some((sub: { team: string }) => sub.team !== team.name)) {
           return count + 1
         }
         return count

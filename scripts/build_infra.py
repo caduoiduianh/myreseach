@@ -14,6 +14,13 @@ def setup_team_data(team_id):
     tpl_cry = "./challenge_templates/crypto"
     
     if os.path.lexists(base_dir):
+        if os.path.islink(base_dir) or not os.path.isdir(base_dir):
+            raise ValueError(f"Invalid team directory for team {team_id}")
+        for item in ("web", "reverse", "crypto", "web_flag.txt", "rev_flag.txt", "cry_flag.txt"):
+            path = os.path.join(base_dir, item)
+            check = os.path.isfile if item.endswith(".txt") else os.path.isdir
+            if os.path.islink(path) or not check(path):
+                raise ValueError(f"Missing or invalid team data: {path}. Restore from backup.")
         print(f"[*] Keeping existing data for Team {team_id}")
         return
 
@@ -30,23 +37,37 @@ def setup_team_data(team_id):
     print(f"[*] Cloned Challenge Templates for Team {team_id}")
 
 def generate_yaml():
+    if os.path.islink("team_data"):
+        raise ValueError("team_data must be a local directory")
     # RUN DATA SETUP FIRST FOR ALL TEAMS
     for i in range(1, NUM_TEAMS + 1):
         setup_team_data(i)
 
+    flag_mounts = "\n".join(
+        f"      - ./team_data/team_{i}/{kind}_flag.txt:/challenges/team_{i}/{kind}_flag.txt"
+        for i in range(1, NUM_TEAMS + 1) for kind in ("web", "rev", "cry")
+    )
     # INITIALIZE YAML
     yaml_content = f"""version: '3.8'
 
 networks:
-  island_net:
+  database:
+    internal: true
+  control:
+    driver: bridge
+  ssh:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
+  arena:
     driver: bridge
     ipam:
       config:
         - subnet: 172.25.0.0/16
-          gateway: 172.25.0.1
 
 volumes:
   mongo_data: null
+  restart_signals: null
 
 services:
   ctf_mongo:
@@ -61,25 +82,26 @@ services:
     volumes:
       - mongo_data:/data/db
       - ./core_services/ctf-platform/setup-database.js:/docker-entrypoint-initdb.d/setup-database.js:ro
-    networks:
-      island_net:
-        ipv4_address: 172.25.0.6
+    networks: [database]
 
   ctf_core:
     build: ./core_services/ctf-platform
     container_name: ctf_core
-    user: root
+    user: "1001:1001"
     ports:
-      - "3000:3000"
+      - "{HOST_IP}:3000:3000"
     environment:
+      - NUM_TEAMS={NUM_TEAMS}
+      - COOKIE_SECURE=${{COOKIE_SECURE:-false}}
+      - APP_ORIGIN=${{APP_ORIGIN:-}}
       - MONGODB_URI=mongodb://ctf_app:${{MONGO_APP_PASSWORD:?Missing DB password}}@ctf_mongo:27017/ctf-platform?authSource=ctf-platform
       - ADMIN_SECRET_KEY=${{ADMIN_SECRET_KEY:?Missing controller key}}
     volumes:
-      - ./team_data:/app/team_data_mount:ro 
-      - /var/run/docker.sock:/var/run/docker.sock
-    networks:
-      island_net:
-        ipv4_address: 172.25.0.5
+      - restart_signals:/app/signals
+      - ./challenge_templates/web/app.py:/app/templates/app.py:ro
+      - ./challenge_templates/crypto/server.py:/app/templates/server.py:ro
+      - ./challenge_templates/reverse/vuln.c:/app/templates/vuln.c:ro
+    networks: [database, control]
     depends_on:
       - ctf_mongo
 
@@ -93,10 +115,8 @@ services:
       - HOST_IP={HOST_IP}
       - NUM_TEAMS={NUM_TEAMS}
     volumes:
-      - ./team_data:/challenges
-    networks:
-      island_net:
-        ipv4_address: 172.25.0.7
+{flag_mounts}
+    networks: [control, arena]
     depends_on:
       - ctf_core
 """
@@ -113,51 +133,84 @@ services:
     image: linuxserver/openssh-server
     container_name: team{i}_box
     ports:
-      - "{ssh_port}:2222"
+      - "{HOST_IP}:{ssh_port}:2222"
     environment:
       - USER_NAME=team{i}
       - USER_PASSWORD=${{TEAM_{i}_SSH_PASSWORD:?Missing team SSH password}}
       - PASSWORD_ACCESS=true
     volumes:
-      - ./team_data/team_{i}:/config/work  # FIX: Mount to root to view all 3 challenges
-    networks:
-      island_net:
-        ipv4_address: 172.25.{i}.10
+      - ./team_data/team_{i}/web:/config/work/web
+      - ./team_data/team_{i}/crypto:/config/work/crypto
+      - ./team_data/team_{i}/reverse:/config/work/reverse
+    networks: [ssh]
+    mem_limit: 256m
+    cpus: "0.50"
+    pids_limit: 128
 
   team{i}_web:
     build: ./challenge_templates/web
     container_name: team{i}_web
+    restart: unless-stopped
+    depends_on: [ctf_core]
+    environment:
+      SIGNAL_NAME: team{i}_web
+    mem_limit: 256m
+    cpus: "0.50"
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
     ports:
-      - "{web_port}:8000"
+      - "{HOST_IP}:{web_port}:8000"
     volumes:
+      - ./scripts/service_entry.sh:/opt/ctf-entry.sh:ro
+      - restart_signals:/run/ctf-signals:ro
       - ./team_data/team_{i}/web:/app
       - ./team_data/team_{i}/web_flag.txt:/app/flag.txt:ro
     networks:
-      island_net:
+      arena:
         ipv4_address: 172.25.{i}.11
 
   team{i}_reverse:
     build: ./challenge_templates/reverse
     container_name: team{i}_reverse
+    restart: unless-stopped
+    depends_on: [ctf_core]
+    environment:
+      SIGNAL_NAME: team{i}_reverse
+    mem_limit: 256m
+    cpus: "0.50"
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
     ports:
-      - "{rev_port}:1337" 
+      - "{HOST_IP}:{rev_port}:1337"
     volumes:
+      - ./scripts/service_entry.sh:/opt/ctf-entry.sh:ro
+      - restart_signals:/run/ctf-signals:ro
       - ./team_data/team_{i}/reverse:/app
       - ./team_data/team_{i}/rev_flag.txt:/app/flag.txt:ro
     networks:
-      island_net:
+      arena:
         ipv4_address: 172.25.{i}.12
 
   team{i}_crypto:
     build: ./challenge_templates/crypto
     container_name: team{i}_crypto
+    restart: unless-stopped
+    depends_on: [ctf_core]
+    environment:
+      SIGNAL_NAME: team{i}_crypto
+    mem_limit: 256m
+    cpus: "0.50"
+    pids_limit: 128
+    security_opt: ["no-new-privileges:true"]
     ports:
-      - "{cry_port}:9003"
+      - "{HOST_IP}:{cry_port}:9003"
     volumes:
+      - ./scripts/service_entry.sh:/opt/ctf-entry.sh:ro
+      - restart_signals:/run/ctf-signals:ro
       - ./team_data/team_{i}/crypto:/app
       - ./team_data/team_{i}/cry_flag.txt:/app/flag.txt:ro
     networks:
-      island_net:
+      arena:
         ipv4_address: 172.25.{i}.13
 """
     

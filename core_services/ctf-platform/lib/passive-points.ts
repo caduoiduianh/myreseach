@@ -71,7 +71,7 @@ export async function awardPassivePoints() {
     // Process each flag
     for (const flag of flags) {
       // Check if any team other than the owner has submitted this flag
-      const otherTeamSubmissions = flag.submissions.filter((submission) => submission.team !== flag.owner)
+      const otherTeamSubmissions = flag.submissions.filter((submission: { team: string }) => submission.team !== flag.owner)
 
       // If no other team has submitted this flag, award points to the owner
       if (otherTeamSubmissions.length === 0) {

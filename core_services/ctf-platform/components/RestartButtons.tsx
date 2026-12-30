@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-export default function RestartButtons({ username }: { username: string }) {
+export default function RestartButtons() {
   // Trạng thái để biết nút nào đang bị bấm (tránh spam)
   const [loadingService, setLoadingService] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
@@ -10,19 +10,11 @@ export default function RestartButtons({ username }: { username: string }) {
     setLoadingService(service);
     setMessage(null);
 
-    const safeUsername = username.toLowerCase();
-    
-    let containerName = `${safeUsername}_${service}`;
-    
-    if (safeUsername === "team2" && (service === "web" || service === "reverse")) {
-        containerName = `f_team2_${service}`; 
-    }
-
     try {
       const res = await fetch("/api/restart", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, containerName, service }),
+        body: JSON.stringify({ service }),
       });
 
       const data = await res.json();

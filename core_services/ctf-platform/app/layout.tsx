@@ -3,9 +3,7 @@ import type { Metadata } from "next"
 import "./globals.css"
 import { Footer } from "@/components/footer"
 import { ThemeProvider } from "@/components/theme-provider"
-import { Inter } from "next/font/google"
-
-const inter = Inter({ subsets: ["latin"] })
+import "@fontsource-variable/inter"
 
 export const metadata: Metadata = {
   title: "Local Attack And Defense CTF Competition",
@@ -20,7 +18,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body style={{ fontFamily: '"Inter Variable", sans-serif' }}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
           <Footer />

@@ -12,7 +12,9 @@ const TeamSchema = new Schema(
       required: true,
       unique: true,
     },
+    sessionVersion: { type: Number, default: 0 },
     password: {
+      select: false,
       type: String,
       required: true,
     },

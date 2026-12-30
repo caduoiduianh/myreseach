@@ -11,11 +11,10 @@ if (!MONGODB_URI) {
  * in development. This prevents connections growing exponentially
  * during API Route usage.
  */
-let cached = global.mongoose
-
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null }
+declare global {
+  var mongooseCache: { conn: typeof mongoose | null; promise: Promise<typeof mongoose> | null } | undefined
 }
+const cached: NonNullable<typeof global.mongooseCache> = global.mongooseCache ??= { conn: null, promise: null }
 
 async function connectToDatabase() {
   if (cached.conn) {

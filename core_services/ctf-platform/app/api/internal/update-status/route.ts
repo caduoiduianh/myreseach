@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { teamId, services } = body; 
+    const { teamId, services } = body;
 
     if (!teamId || !services) {
         return NextResponse.json({ error: "Missing data" }, { status: 400 });
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     await connectToDatabase();
 
     let scoreChange = 0;
-    
+
     for (const [serviceName, isUp] of Object.entries(services as Record<string, boolean>)) {
       if (isUp) {
         scoreChange += POINTS_REWARD;
@@ -35,25 +35,25 @@ export async function POST(req: Request) {
 
     const updatedTeam = await Team.findOneAndUpdate(
       { name: teamId },
-      { 
-        $set: { 
-            "serviceStatus": services, 
-            "lastChecked": new Date() 
+      {
+        $set: {
+            "serviceStatus": services,
+            "lastChecked": new Date()
         },
-        $inc: { "score": scoreChange } 
+        $inc: { "score": scoreChange }
       },
       { new: true }
     );
 
-    return NextResponse.json({ 
-        success: true, 
-        team: teamId, 
+    return NextResponse.json({
+        success: true,
+        team: teamId,
         scoreChange: scoreChange,
         newScore: updatedTeam ? updatedTeam.score : 0
     });
 
   } catch (error: any) {
     console.error("Update Status Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

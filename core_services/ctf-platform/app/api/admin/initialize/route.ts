@@ -1,10 +1,11 @@
+import bcrypt from "bcrypt"
 import { NextResponse } from "next/server"
 import { generateUUID } from "@/lib/uuid-generator"
 import connectToDatabase from "@/lib/mongodb"
 import Team from "@/models/Team"
 import Flag from "@/models/Flag"
 import ChatMessage from "@/models/ChatMessage"
-import { cookies } from "next/headers"
+import { currentAccount, validPassword } from "@/lib/session"
 
 // Helper function to generate random flags (hashes)
 function generateFlags(count: number): string[] {
@@ -20,24 +21,25 @@ function generateFlags(count: number): string[] {
 export async function POST(request: Request) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
     // Parse the request body
     const body = await request.json()
-    const { teams, flagsPerTeam = 5 } = body
+    const { teams, flagsPerTeam = 3 } = body
 
     // Validate teams data
-    if (!teams || !Array.isArray(teams) || teams.length === 0) {
+    if (!teams || !Array.isArray(teams) || teams.length === 0 || teams.length > 25 ||
+        !Number.isInteger(flagsPerTeam) || flagsPerTeam < 1 || flagsPerTeam > 100) {
       return NextResponse.json(
         { success: false, message: "Invalid teams data. Expected an array of team objects." },
         { status: 400 },
       )
     }
 
-    const validTeams = teams.every((t) => t && [t.name, t.username, t.password].every(
+    const validTeams = teams.every((t) => t && validPassword(t.password) && [t.name, t.username].every(
       (field) => typeof field === "string" && field.trim().length > 0
     ))
     if (!validTeams || new Set(teams.map(t => t.name)).size !== teams.length ||
@@ -48,6 +50,24 @@ export async function POST(request: Request) {
     // Connect to the database
     await connectToDatabase()
 
+    // Finish validation and expensive password hashing before touching current data.
+    const values = new Set<string>()
+    const prepared = []
+    for (const team of teams) {
+      const flags = team.flags ?? generateFlags(flagsPerTeam)
+      if (!Array.isArray(flags) || !flags.length || flags.length > 100) {
+        return NextResponse.json({ success: false, message: "Invalid flag count" }, { status: 400 })
+      }
+      for (const flag of flags) {
+        if (typeof flag !== "string" || !flag.trim() || values.has(flag)) {
+          return NextResponse.json({ success: false, message: "Invalid or duplicate flag" }, { status: 400 })
+        }
+        values.add(flag)
+      }
+      prepared.push({ name: team.name, username: team.username, flags,
+        password: await bcrypt.hash(team.password, 12), score: 0 })
+    }
+
     // First, clear any existing data
     await Team.deleteMany({})
     await Flag.deleteMany({})
@@ -56,18 +76,9 @@ export async function POST(request: Request) {
     // Create teams with the provided data
     const createdTeams = []
 
-    for (const teamData of teams) {
-      // Generate flags for this team if not provided
-      const flags = teamData.flags || generateFlags(flagsPerTeam)
-
-      // Create the team
-      const team = await Team.create({
-        name: teamData.name,
-        username: teamData.username,
-        password: teamData.password,
-        score: 0,
-        flags,
-      })
+    for (const row of prepared) {
+      const team = await Team.create(row)
+      const flags = row.flags
 
       createdTeams.push({
         name: team.name,
@@ -75,7 +86,7 @@ export async function POST(request: Request) {
       })
 
       // Create flag documents
-      const flagDocs = flags.map((flag) => ({
+      const flagDocs = flags.map((flag: string) => ({
         value: flag,
         owner: team.name,
         submissions: [], // Initialize with empty submissions array

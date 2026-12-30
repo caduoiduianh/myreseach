@@ -1,19 +1,20 @@
+import bcrypt from "bcrypt"
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount, validPassword } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
 import Team from "@/models/Team"
 import Flag from "@/models/Flag"
 
 // Get a specific team
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const id = params.id
+    const { id } = await params
 
     // Connect to database
     await connectToDatabase()
@@ -46,15 +47,15 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 // Update a team
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const id = params.id
+    const { id } = await params
     const { name, username, password, score } = await request.json()
 
     // Connect to database
@@ -67,17 +68,24 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       return NextResponse.json({ message: "Team not found", success: false }, { status: 404 })
     }
 
+    const oldName = team.name
     // Update team fields if provided
     if (name !== undefined) team.name = name
     if (username !== undefined) team.username = username
-    if (password !== undefined && password !== "") team.password = password
+    if (password !== undefined && password !== "") {
+      if (!validPassword(password)) {
+        return NextResponse.json({ message: "Use at least 12 characters and at most 72 bytes" }, { status: 400 })
+      }
+      team.password = await bcrypt.hash(password, 12)
+      team.sessionVersion = (team.sessionVersion ?? 0) + 1
+    }
     if (score !== undefined) team.score = score
 
     await team.save()
 
     // If name was changed, update flag ownership
-    if (name !== undefined && name !== team.name) {
-      await Flag.updateMany({ owner: team.name }, { owner: name })
+    if (name !== undefined && name !== oldName) {
+      await Flag.updateMany({ owner: oldName }, { owner: name })
     }
 
     return NextResponse.json({
@@ -97,15 +105,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // Delete a team
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const id = params.id
+    const { id } = await params
 
     // Connect to database
     await connectToDatabase()

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { cookies } from "next/headers"
+import { currentAccount } from "@/lib/session"
 import {
   startPassivePoints,
   stopPassivePoints,
@@ -11,8 +11,8 @@ import {
 export async function GET() {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -28,7 +28,6 @@ export async function GET() {
       {
         success: false,
         message: "Failed to get passive points status",
-        error: error.message,
       },
       { status: 500 },
     )
@@ -39,8 +38,8 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -56,7 +55,6 @@ export async function POST(request: Request) {
       {
         success: false,
         message: "Failed to start passive points mechanism",
-        error: error.message,
       },
       { status: 500 },
     )
@@ -67,8 +65,8 @@ export async function POST(request: Request) {
 export async function DELETE() {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -81,7 +79,6 @@ export async function DELETE() {
       {
         success: false,
         message: "Failed to stop passive points mechanism",
-        error: error.message,
       },
       { status: 500 },
     )
@@ -92,8 +89,8 @@ export async function DELETE() {
 export async function PUT(request: Request) {
   try {
     // Check if admin is authenticated
-    const adminCookie = cookies().get("admin")
-    if (!adminCookie) {
+    const account = await currentAccount("admin")
+    if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
@@ -109,7 +106,6 @@ export async function PUT(request: Request) {
       {
         success: false,
         message: "Failed to update passive points schedule",
-        error: error.message,
       },
       { status: 500 },
     )

@@ -88,7 +88,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const fetchConfig = async () => {
       try {
-        const response = await fetch("/api/admin/config")
+        const response = await fetch("/api/config")
         if (response.ok) {
           const data = await response.json()
           if (data.success) {
@@ -106,7 +106,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const fetchPassivePointsStatus = async () => {
       try {
-        const response = await fetch("/api/admin/passive-points")
+        const response = await fetch("/api/passive-points")
         if (response.ok) {
           const data = await response.json()
           if (data.success) {
@@ -290,7 +290,7 @@ export default function DashboardPage() {
                       • Submit your own flag: <span className="text-green-400">+{config.SELF_FLAG_POINTS} points</span>
                     </li>
                     <li>
-                      • Submit another team's flag:{" "}
+                      • Submit another team&apos;s flag:{" "}
                       <span className="text-green-400">+{config.ATTACK_POINTS} points</span> for you,{" "}
                       <span className="text-red-400">-{config.DEFENSE_PENALTY} points</span> for them
                     </li>
@@ -305,7 +305,7 @@ export default function DashboardPage() {
             </Card>
 
             {/* THE RESTART CONTROL PANEL IS INSERTED HERE */}
-            <RestartButtons username={team} />
+            <RestartButtons />
 
             <Card className="bg-gray-800 border-gray-700 mt-6">
               <CardHeader>
@@ -340,7 +340,7 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-gray-400 text-center py-4">You haven't submitted any flags yet.</p>
+                  <p className="text-gray-400 text-center py-4">You haven&apos;t submitted any flags yet.</p>
                 )}
               </CardContent>
             </Card>
