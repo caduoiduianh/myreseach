@@ -139,7 +139,19 @@ await verify(0, files)
 const before = (await api("scoreboard", 200)).data
 const stats = (await api("submission-stats", 200)).data
 assert.equal((await control("freeze")).frozen, true)
-await Promise.all(flags.map(flag => api("submit-flag", 200, { ...team, body: { flag } })))
+// Force a real write failure for the second capture in this disposable DB.
+function mongo(command) {
+  execFileSync("mongosh", ["--quiet", "--nodb", "--eval",
+    "const lab = connect(process.env.MONGODB_URI); " + command], { stdio: "ignore" })
+}
+mongo('lab.flags.createIndex({teamId:1},{name:"rejectSecond",unique:true,partialFilterExpression:{"submissions.0":{$exists:true}}})')
+await api("submit-flag", 200, { ...team, body: { flag: flags[0] } })
+await api("submit-flag", 500, { ...team, body: { flag: flags[1] } })
+const afterFailure = (await api("admin/ledger", 200, admin)).data
+assert.deepEqual(afterFailure.teams.map(t => t.score).sort((a,b) => a-b), [-20, 200])
+assert.ok(afterFailure.teams.every(t => t.replayed === t.score))
+mongo('lab.flags.dropIndex("rejectSecond")')
+await Promise.all(flags.slice(1).map(flag => api("submit-flag", 200, { ...team, body: { flag } })))
 await api("submit-flag", 400, { ...team, body: { flag: flags[0] } })
 assert.deepEqual((await api("scoreboard", 200)).data, before)
 assert.deepEqual((await api("submission-stats", 200)).data, stats)
@@ -169,6 +181,18 @@ assert.equal(new Set(history.map(f => f.matchId)).size, 1)
 assert.equal(new Set(history.map(f => [f.teamId, f.service, f.round].join("/"))).size, 12)
 assert.ok(history.every(f => f.expiresAtMs === (f.round + 1) * 60000))
 await api("admin/flags/" + history[0]._id, 409, { ...admin, method: "DELETE" })
+await api("admin/ledger", 401, team)
+const adjust = (score, previousScore, reason, status) =>
+  api(target, status, { ...admin, method: "PUT", body: { score, previousScore, reason } })
+await adjust(803, 800, "", 400)
+await adjust(803, 800, "Jury review", 200)
+await adjust(803, 800, "Jury review", 409)
+await adjust(800, 803, "Review reversed", 200)
+const ledger = (await api("admin/ledger", 200, admin)).data
+assert.equal(ledger.entries.filter(e => e.kind === "capture").length, 4)
+assert.equal(ledger.entries.filter(e => e.kind === "sla").length, 1)
+assert.deepEqual(ledger.entries.filter(e => e.kind === "adjustment").map(e => e.points), [3, -3])
+assert.ok(ledger.teams.every(t => t.score === t.replayed))
 await control("freeze")
 await control("pause")
 const ended = await control("end")

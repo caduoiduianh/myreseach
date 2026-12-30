@@ -21,6 +21,8 @@ const FlagSchema = new Schema(
     submissions: [
       {
         teamId: String,
+        points: Number,
+        penalty: Number,
         team: {
           type: String,
           ref: "Team",

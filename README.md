@@ -309,3 +309,9 @@ Bot ghi vào các tệp đã mount, đọc lại ngay rồi đối chiếu với
 Nếu có cảnh báo, bấm **Pause**, kiểm tra các mount và quyền ghi, chạy `./ctf_manager.sh game-stop` rồi `./ctf_manager.sh game-start` để bot đồng bộ lại. Đợi **Flags verified** trước khi **Resume**. Giữ nguyên dữ liệu giải trong lúc xử lý. Không ghi giá trị flag vào nhật ký.
 
 Sau lần cấp đầu, không thêm hoặc xóa đội và không sửa hay xóa bản ghi flag thủ công. Thống kê tính toàn bộ các lượt của giải hiện tại. Sao lưu trước khi khởi tạo giải mới vì thao tác khởi tạo vẫn xóa lịch sử cũ. Không nâng cấp giữa trận từ bản chưa có ID trận và lượt.
+
+### Đối soát điểm
+
+Mỗi lượt nộp được lưu cùng điểm cộng, điểm trừ và ID hai đội trong một thao tác MongoDB. SLA, điểm thụ động và điều chỉnh của quản trị viên nằm trong bộ sưu tập `scoreEvents`. Trường cũ `teams.score` không còn dùng để tính điểm. Sau khởi động, web dựng lại điểm từ dữ liệu gốc. Giữ một tiến trình web, sao lưu toàn bộ DB và chỉ nâng cấp trước giải mới.
+
+Quản trị viên có thể dùng `GET /api/admin/ledger` để so sánh điểm hiện tại với điểm dựng lại và xem lý do điều chỉnh. Nếu lệch điểm, tạm dừng giải, sao lưu rồi kiểm tra lại sau khi khởi động lại web. Không sửa điểm bằng lệnh DB trực tiếp.

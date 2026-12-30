@@ -1,3 +1,4 @@
+import { balances, record } from "@/lib/ledger"
 import { clock, closed, withMatch } from "@/lib/match"
 import { assignedTeam } from "@/lib/roster"
 import Team from "@/models/Team"
@@ -23,18 +24,12 @@ export async function POST(request: Request) {
       return Response.json({ error: "Stale SLA tick" }, { status: 409 })
     }
     const change = servicesList.reduce((sum, key) => sum + (services[key] ? 10 : -50), 0)
-    // Accept a team's latest check only once, including retries after a bot restart.
-    const updated = await Team.findOneAndUpdate({
-      ...identity, $or: [{ lastSlaTick: { $exists: false } }, { lastSlaTick: { $lt: tick } }],
-    }, {
-      $set: { serviceStatus: services, lastChecked: new Date(), lastSlaTick: tick },
-      $inc: { score: change },
-    }, { new: true }).select("score")
-    const team = updated ?? await Team.findOne(identity).select("score")
-    if (!team) return Response.json({ error: "Unknown team" }, { status: 404 })
+    if (!state.matchId || !await Team.exists(identity)) return Response.json({ error: "Unknown team" }, { status: 404 })
+    const updated = await record({ _id: state.matchId + ":sla:" + teamId + ":" + tick,
+      matchId: state.matchId, teamId, tick, services, points: change, at: new Date(), kind: "sla" })
     return Response.json({
       success: true, team: teamId, tick, applied: Boolean(updated),
-      scoreChange: updated ? change : 0, newScore: team.score,
+      scoreChange: updated ? change : 0, newScore: (await balances(state.matchId)).get(teamId)?.score,
     })
   })
 }

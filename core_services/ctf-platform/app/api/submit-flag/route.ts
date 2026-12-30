@@ -1,3 +1,4 @@
+import { balances, record } from "@/lib/ledger"
 import { roundAt, syncIssues } from "@/lib/flag-round"
 import { clock, withMatch, closed } from "@/lib/match"
 import { NextResponse } from "next/server"
@@ -64,27 +65,28 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: "Owner unavailable" }, { status: 409 })
       }
       const elapsedMs = clock(state).elapsedMs
-      const claim = await Flag.updateOne({
-        _id: flagDoc._id, value: flag, owner: flagDoc.owner,
-        expiresAtMs: { $gt: elapsedMs }, "submissions.teamId": { $ne: account.id },
-      }, { $push: { submissions: { teamId: account.id, team: teamName, submittedAt: new Date() } } })
-      if (!claim.modifiedCount) {
+      const config = getCurrentConfig()
+      const reward = self ? config.SELF_FLAG_POINTS : config.ATTACK_POINTS
+      const penalty = self ? 0 : config.DEFENSE_PENALTY
+      const at = new Date()
+      const accepted = await record({ _id: String(flagDoc._id) + account.id, kind: "capture",
+        matchId: state.matchId, at, teamId: account.id, ownerId: flagDoc.teamId, points: reward, penalty },
+      async () => {
+        const claim = await Flag.updateOne({
+          _id: flagDoc._id, value: flag, owner: flagDoc.owner,
+          expiresAtMs: { $gt: elapsedMs }, "submissions.teamId": { $ne: account.id },
+        }, { $push: { submissions: { teamId: account.id, team: teamName, submittedAt: at, points: reward, penalty } } })
+        return claim.modifiedCount === 1
+      })
+      if (!accepted) {
         return NextResponse.json({
           message: "Flag expired or already submitted by your team.",
           success: false, remaining: rateLimit.remaining,
         }, { status: 400 })
       }
 
-      const config = getCurrentConfig()
-      const reward = self ? config.SELF_FLAG_POINTS : config.ATTACK_POINTS
-      const submittingTeam = await Team.findByIdAndUpdate(
-        account.id, { $inc: { score: reward } }, { new: true },
-      ).select("score")
-      if (!submittingTeam) throw new Error("Submitting team no longer exists")
       let message = `You submitted your own flag! +${reward} points`
       if (!self) {
-        const debit = await Team.updateOne({ _id: owner._id }, { $inc: { score: -config.DEFENSE_PENALTY } })
-        if (!debit.matchedCount) throw new Error("Owner no longer exists")
         message = `You submitted ${flagDoc.owner}'s flag! +${reward} points for you, -${config.DEFENSE_PENALTY} points for them`
         void notify(owner._id.toString(), {
           type: "flag-submission", team: teamName, flagOwner: flagDoc.owner,
@@ -93,7 +95,7 @@ export async function POST(request: Request) {
       }
 
       return NextResponse.json({
-        message, success: true, newScore: submittingTeam.score, remaining: rateLimit.remaining,
+        message, success: true, newScore: (await balances(state.matchId)).get(account.id)?.score, remaining: rateLimit.remaining,
       })
     })
   } catch (error) {
