@@ -16,7 +16,7 @@ export async function GET() {
     await connectToDatabase()
 
     // Get the last 50 messages, sorted by creation time
-    const messages = await ChatMessage.find({}).sort({ createdAt: -1 }).limit(50).lean()
+    const messages = await ChatMessage.find({}).sort({ createdAt: -1, _id: -1 }).limit(50).lean()
 
     // Return messages in chronological order (oldest first)
     return NextResponse.json({ messages: messages.reverse() })

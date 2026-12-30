@@ -8,7 +8,7 @@ import Team from "@/models/Team"
 import { generateUUID } from "@/lib/uuid-generator"
 
 // Get all flags
-export async function GET() {
+export async function GET(request: Request) {
   try {
     // Check if admin is authenticated
     const account = await currentAccount("admin")
@@ -21,6 +21,9 @@ export async function GET() {
 
     // Get all flags
     const { matchId } = await currentMatch()
+    if (new URL(request.url).searchParams.get("count") === "1") {
+      return NextResponse.json({ success: true, count: await Flag.countDocuments(matchId ? { matchId } : {}) })
+    }
     const flags = await Flag.find(matchId ? { matchId } : {}).sort({ round: -1, owner: 1 })
 
     return NextResponse.json({ success: true, flags })

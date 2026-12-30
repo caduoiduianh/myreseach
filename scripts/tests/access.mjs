@@ -48,6 +48,10 @@ for (const path of ["admin/config", "admin/teams", target, "admin/chat", "admin/
   await api(path, 401, { headers: bot })
   await api(path, 200, admin)
 }
+for (const [path, count] of [["admin/chat?count=1", 0], ["admin/flags?count=1", 6]]) {
+  await api(path, 401, team)
+  assert.deepEqual((await api(path, 200, admin)).data, { success: true, count })
+}
 for (const path of ["check-auth", "chat", "passive-points", "download?type=web"]) {
   await api(path, 401)
   await api(path, 200, team)
@@ -153,6 +157,10 @@ function mongo(command) {
   execFileSync("mongosh", ["--quiet", "--nodb", "--eval",
     "const lab = connect(process.env.MONGODB_URI); " + command], { stdio: "ignore" })
 }
+mongo(`
+if (!lab.chatmessages.getIndexes().some(i => i.key.createdAt === -1 && i.key._id === -1)) quit(1)
+if (!lab.flags.getIndexes().some(i => i.key.matchId === 1 && i.key["submissions.teamId"] === 1)) quit(1)
+`)
 mongo('lab.flags.createIndex({teamId:1},{name:"rejectSecond",unique:true,partialFilterExpression:{"submissions.0":{$exists:true}}})')
 await api("submit-flag", 200, { ...team, body: { flag: flags[0] } })
 await api("submit-flag", 500, { ...team, body: { flag: flags[1] } })
