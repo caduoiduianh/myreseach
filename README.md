@@ -243,7 +243,7 @@ Trình tạo chỉ dùng cho lần cài mới. Tệp `.env.example` cho biết t
 
 Giữ các tệp này trong kho lưu trữ bảo mật. Chỉ cấp thông tin của từng đội cho chính đội đó. Không chia sẻ nguyên tệp, log cấu hình hay đầu ra của `docker compose config`. Tài khoản web đội và SSH có mật khẩu riêng.
 
-1. Mở cổng 3000 trên mạng lab. Đăng nhập quản trị tại `/admin/login`. **Initialize xóa dữ liệu trận trước**. Chỉ nhập danh sách đội khi tạo trận mới, đúng thứ tự máy và số đội đã cấu hình. Với ba dịch vụ, chọn ba flag mỗi đội.
+1. Mở http://127.0.0.1:3000 trên máy điều hành. Đăng nhập quản trị tại `/admin/login`. **Initialize xóa dữ liệu trận trước**. Chỉ nhập danh sách đội khi tạo trận mới, đúng thứ tự máy và số đội đã cấu hình. Với ba dịch vụ, chọn ba flag mỗi đội.
 2. Giao diện VPN chỉ lắng nghe trên `127.0.0.1:51821` của VM. Dùng đường hầm quản trị nếu cần. Tạo và cấp riêng từng peer.
 3. Kiểm tra trạng thái đội rồi chạy `./ctf_manager.sh game-start`. Theo dõi bằng `./ctf_manager.sh monitor`. Sửa mã trong các thư mục con của `~/work` qua SSH của đội. Kiểm tra lại dịch vụ sau restart.
 4. `game-stop` chỉ dừng bot. `stop` dừng container và giữ dữ liệu. `destroy` có xác nhận và xóa dữ liệu, volume cùng cấu hình VPN. Sao lưu trước. Không dùng destroy để cập nhật phiên bản.
@@ -260,7 +260,7 @@ Giữ các tệp này trong kho lưu trữ bảo mật. Chỉ cấp thông tin c
 - Cài mới với Node 24 và MongoDB 7. Tài khoản đội dùng bcrypt. Mật khẩu phải có ít nhất 12 ký tự và không quá 72 byte. Dữ liệu đội dạng rõ từ bản cũ cần được cấp lại khi chuyển đổi. Không chạy Initialize trên trận đang diễn ra.
 - Mỗi lần đăng nhập tạo phiên riêng có hạn 12 giờ. Đăng xuất chỉ thu hồi phiên đó. Đổi mật khẩu của đội làm mất hiệu lực tất cả phiên của đội. Dùng tên tài khoản máy dạng `team1`, `team2` theo thứ tự đã tạo.
 - Dùng tên miền HTTPS riêng cho nền tảng, tách khỏi máy chủ dịch vụ thi đấu. Sau khi đặt reverse proxy nội bộ, khai báo `APP_ORIGIN` bằng URL gốc chính xác, không có dấu gạch chéo cuối và đặt `COOKIE_SECURE=true` trong `.env`. Cấu hình HTTP mặc định chỉ dành cho VM thử riêng. Chặn cổng nền tảng trực tiếp từ máy người chơi khi đã đặt proxy.
-- DB dùng mạng nội bộ riêng. Web không gắn Docker socket hay thư mục đội. Trang tải xuống chỉ phục vụ mã mẫu gốc cho tài khoản đã xác thực. SSH chỉ gắn ba thư mục mã. Các cổng đội và nền tảng chỉ công bố trên HOST_IP. Vẫn cần kiểm tra firewall và ACL theo từng peer trước giải.
+- DB dùng mạng nội bộ riêng. Web không gắn Docker socket hay thư mục đội. Trang tải xuống chỉ phục vụ mã mẫu gốc cho tài khoản đã xác thực. SSH chỉ gắn ba thư mục mã. Các cổng đội không được publish lên host. Chỉ mở UDP 51820 trên HOST_IP cho VPN. Vẫn cần kiểm tra firewall và ACL theo từng peer trước giải.
 - Restart áp dụng cho chính đội đang đăng nhập và một trong ba dịch vụ. Web chỉ ghi tín hiệu vào volume riêng, giới hạn một yêu cầu mỗi 30 giây cho mỗi dịch vụ. PID 1 của dịch vụ đọc tín hiệu và Docker khởi động lại container theo chính sách restart. HTTP 202 chỉ xác nhận đã nhận yêu cầu. Kiểm tra trạng thái thực tế sau đó. Dùng Compose do script sinh để gắn `scripts/service_entry.sh` và volume tín hiệu.
 - Cần khởi tạo volume tín hiệu trống với đúng UID 1001 của web. Trên cài mới, Docker lấy quyền từ thư mục trong image. Không dùng chung volume giữa các giải.
 
@@ -321,3 +321,13 @@ Quản trị viên có thể dùng `GET /api/admin/ledger` để so sánh điể
 Xem `/rules` hoặc `/api/config` để đọc cấu hình. Chỉnh trong lúc Waiting. Mặc định tự nộp được 10 điểm. Nộp flag đội khác được 200 điểm và đội giữ flag mất 50 điểm. Mỗi đội chỉ nộp được một lần cho mỗi flag. Mỗi 30 giây thi đấu, mỗi dịch vụ đạt cộng 10, hỏng trừ 50. Nếu không phân giải được tên máy do DNS, bỏ qua báo cáo của máy đó. Các đội bằng điểm cùng hạng. Điểm thụ động là tùy chọn, mặc định tắt. Khi bật, mỗi flag chưa bị đội khác nộp có thể nhận tối đa một lần trong lượt. Dừng và bật lại lịch thụ động khi khởi động lại web.
 
 Kiểm tra với `python3 scripts/test_drill.py` sau khi cài requests. Bài này mở các dịch vụ mẫu trên loopback và chạy 30 lượt tăng tốc ở từng quy mô, không thay thế thử nghiệm trên mạng giải.
+
+### Phân quyền VPN cho tối đa 25 đội
+
+Chạy trên một VM Linux riêng, có WireGuard và nftables. Chọn địa chỉ LAN riêng của VM cho HOST_IP. Dành riêng các dải 10.8.0.0/24, 172.25.0.0/16, 172.26.0.0/24 và 172.27.0.0/16. Tránh chạy nhiều bản triển khai cùng tên trên một Docker host.
+
+Tạo từng peer trong WG-Easy tại 127.0.0.1:51821. Xác minh địa chỉ thực tế trước khi giao cấu hình. Với đội i tính từ 1, cấp tối đa bốn IP từ 10.8.0.(2 + 4 × (i − 1)). Đội 1 dùng .2–.5, đội 2 dùng .6–.9, đội 25 dùng .98–.101. Quyền SSH dựa trên IP của peer. Nếu một đội thiếu người, giữ trống phần địa chỉ còn lại của đội đó. Không cấp lại IP cũ khi chưa thu hồi peer cũ.
+
+Mọi kết nối của người chơi đi tới 10.8.0.1 trong VPN. Web ở cổng 3000. Cổng SSH là 2200 + i, chỉ cho phép bốn IP của đội i. Web, reverse và crypto của đội i lần lượt ở cổng 8100 + i, 8200 + i và 8300 + i. Giao diện quản trị chỉ dùng trên loopback của VM. Giữ APP_ORIGIN trống nếu dùng hai địa chỉ truy cập này. Không chạy scripts/vpn_acl.sh trên host. WG-Easy gọi script trong namespace riêng.
+
+Trước giải, kiểm tra một peer từng đội, truy cập đúng SSH, từ chối SSH chéo, trang quản trị và API bot. Kiểm tra từ máy LAN chưa kết nối VPN. Nếu sai, dừng VPN và chưa mở trận. Khi nâng cấp, sao lưu cấu hình cũ và tạo lại cấu hình client với AllowedIPs 10.8.0.1/32.

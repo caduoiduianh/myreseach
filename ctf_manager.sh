@@ -36,10 +36,10 @@ function start_infra() {
     fi
 
     echo -e "${CYAN} [STEP 1.5] Generating & Starting Wireguard VPN...${NC}"
-    docker compose -f docker-compose-wg.yml up -d || return 1
+    docker compose -f docker-compose-wg.yml up -d --wait --wait-timeout 90 || return 1
 
     echo -e "${GREEN} ✅ INFRASTRUCTURE & VPN ARE READY!${NC}"
-    echo "Platform port 3000. VPN management on 127.0.0.1:51821."
+    echo "Admin 127.0.0.1:3000. VPN management 127.0.0.1:51821. Players 10.8.0.1:3000 over VPN."
     echo "Initialize only for a new competition. Reinitialization clears scores."
 }
 
@@ -83,8 +83,8 @@ function destroy_all() {
     cd "$ROOT_DIR" || exit
     
     echo -e "${YELLOW} Destroying all Containers, Networks, and Volumes...${NC}"
-    docker compose --profile game_logic down -v --remove-orphans > /dev/null 2>&1
-    docker compose -f docker-compose-wg.yml down -v --remove-orphans > /dev/null 2>&1
+    docker compose -f docker-compose-wg.yml down -v || return 1
+    docker compose --profile game_logic down -v --remove-orphans || return 1
     
     echo -e "${YELLOW} Deleting generated data and leftover configurations...${NC}"
     sudo rm -rf team_data/
