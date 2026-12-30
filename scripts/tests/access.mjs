@@ -33,6 +33,8 @@ await api("admin/config", 400, { ...admin, method: "PUT", body: { config: { ATTA
 await api("admin/config", 200, { ...admin, method: "PUT", body: { config: { SELF_FLAG_POINTS: 11 } } })
 assert.equal((await api("config", 200)).data.config.SELF_FLAG_POINTS, 11)
 const first = await api("login", 200, { body: teams[0] })
+assert.deepEqual((await api("check-auth?presence=1", 200)).data, { authenticated: false })
+assert.deepEqual((await api("check-auth?presence=1", 200, first)).data, { authenticated: true })
 const other = await api("login", 200, { body: teams[0] })
 assert.ok(first.cookie !== other.cookie)
 const team = { cookie: first.cookie }

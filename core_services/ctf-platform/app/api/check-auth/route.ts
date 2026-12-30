@@ -7,11 +7,14 @@ import connectToDatabase from "@/lib/mongodb"
 import Team from "@/models/Team"
 import Flag from "@/models/Flag"
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     // Check if user is authenticated
     const account = await currentAccount("team")
 
+    if (new URL(request.url).searchParams.get("presence") === "1") {
+      return NextResponse.json({ authenticated: Boolean(account) }, { headers: { "Cache-Control": "private, no-store" } })
+    }
     if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
