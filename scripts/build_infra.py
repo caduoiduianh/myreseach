@@ -47,7 +47,10 @@ def generate_yaml():
         f"      - ./team_data/team_{i}/{kind}_flag.txt:/challenges/team_{i}/{kind}_flag.txt"
         for i in range(1, NUM_TEAMS + 1) for kind in ("web", "rev", "cry")
     )
-    # INITIALIZE YAML
+    ssh_networks = "\n".join(
+        f"  ssh{i}:\n    name: ctf_ssh{i}\n    internal: true\n    ipam:\n      config:\n        - subnet: 172.27.{i}.0/29"
+        for i in range(1, NUM_TEAMS + 1)
+    )
     yaml_content = f"""version: '3.8'
 
 networks:
@@ -55,11 +58,16 @@ networks:
     internal: true
   control:
     driver: bridge
-  ssh:
-    driver: bridge
-    driver_opts:
-      com.docker.network.bridge.enable_icc: "false"
+  players:
+    name: ctf_players
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.26.0.0/24
+{ssh_networks}
   arena:
+    name: ctf_arena
+    internal: true
     driver: bridge
     ipam:
       config:
@@ -89,7 +97,7 @@ services:
     container_name: ctf_core
     user: "1001:1001"
     ports:
-      - "{HOST_IP}:3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - NUM_TEAMS={NUM_TEAMS}
       - COOKIE_SECURE=${{COOKIE_SECURE:-false}}
@@ -104,6 +112,17 @@ services:
     networks: [database, control]
     depends_on:
       - ctf_mongo
+
+  player_proxy:
+    image: nginx:alpine
+    volumes:
+      - ./scripts/player.nginx:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      players:
+        ipv4_address: 172.26.0.10
+      control: {{}}
+    depends_on: [ctf_core]
+    restart: unless-stopped
 
   game_bot:
     profiles: ["game_logic"] 
@@ -128,17 +147,10 @@ services:
 
     # LOOP TO GENERATE SERVICES FOR EACH TEAM
     for i in range(1, NUM_TEAMS + 1):
-        ssh_port = 2200 + i
-        web_port = 8100 + i
-        rev_port = 8200 + i
-        cry_port = 8300 + i
-        
         yaml_content += f"""
   team{i}_box:
     image: linuxserver/openssh-server
     container_name: team{i}_box
-    ports:
-      - "{HOST_IP}:{ssh_port}:2222"
     environment:
       - USER_NAME=team{i}
       - USER_PASSWORD=${{TEAM_{i}_SSH_PASSWORD:?Missing team SSH password}}
@@ -147,7 +159,9 @@ services:
       - ./team_data/team_{i}/web:/config/work/web
       - ./team_data/team_{i}/crypto:/config/work/crypto
       - ./team_data/team_{i}/reverse:/config/work/reverse
-    networks: [ssh]
+    networks:
+      ssh{i}:
+        ipv4_address: 172.27.{i}.2
     mem_limit: 256m
     cpus: "0.50"
     pids_limit: 128
@@ -163,8 +177,6 @@ services:
     cpus: "0.50"
     pids_limit: 128
     security_opt: ["no-new-privileges:true"]
-    ports:
-      - "{HOST_IP}:{web_port}:8000"
     volumes:
       - ./scripts/service_entry.sh:/opt/ctf-entry.sh:ro
       - restart_signals:/run/ctf-signals:ro
@@ -185,8 +197,6 @@ services:
     cpus: "0.50"
     pids_limit: 128
     security_opt: ["no-new-privileges:true"]
-    ports:
-      - "{HOST_IP}:{rev_port}:1337"
     volumes:
       - ./scripts/service_entry.sh:/opt/ctf-entry.sh:ro
       - restart_signals:/run/ctf-signals:ro
@@ -207,8 +217,6 @@ services:
     cpus: "0.50"
     pids_limit: 128
     security_opt: ["no-new-privileges:true"]
-    ports:
-      - "{HOST_IP}:{cry_port}:9003"
     volumes:
       - ./scripts/service_entry.sh:/opt/ctf-entry.sh:ro
       - restart_signals:/run/ctf-signals:ro

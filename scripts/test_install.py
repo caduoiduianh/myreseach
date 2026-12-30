@@ -40,8 +40,12 @@ class InstallationTest(unittest.TestCase):
         self.execute(*build)
         self.execute(sys.executable, "scripts/build_vpn.py")
         services = json.loads(self.execute(*config))["services"]
-        self.assertEqual(len(services), 103)
+        self.assertEqual(len(services), 104)
         core = services["ctf_core"]
+        self.assertTrue((self.root / "scripts/player.nginx").is_file())
+        self.assertTrue((self.root / "scripts/vpn_acl.sh").is_file())
+        self.assertEqual(core["ports"][0]["host_ip"], "127.0.0.1")
+        self.assertTrue(all(not service.get("ports") for key, service in services.items() if key != "ctf_core"))
         self.assertEqual(core["user"], "1001:1001")
         self.assertNotIn("docker.sock", json.dumps(services))
         self.assertNotIn("team_data", json.dumps(core))
@@ -67,6 +71,9 @@ class InstallationTest(unittest.TestCase):
         self.assertTrue(bcrypt.checkpw(operator["admin"].encode(), env["ctf_mongo"]["ADMIN_PASSWORD_HASH"].replace("$$", "$").encode()))
         vpn = json.loads(self.execute("docker", "compose", "-f", "docker-compose-wg.yml",
                                      "config", "--format", "json"))["services"]["ctf_vpn"]
+        self.assertEqual(vpn["environment"]["WG_POST_UP"], "sh /opt/ctf-acl.sh")
+        self.assertEqual(vpn["environment"]["WG_ALLOWED_IPS"], "10.8.0.1/32")
+        self.assertEqual(len(vpn["networks"]), 28)
         self.assertTrue(bcrypt.checkpw(operator["vpn"].encode(), vpn["environment"]["PASSWORD_HASH"].replace("$$", "$").encode()))
         passwords = {env[f"team{i}_box"]["USER_PASSWORD"] for i in range(1, 26)}
         self.assertEqual(len(passwords), 25)

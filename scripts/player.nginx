@@ -1,0 +1,20 @@
+server {
+    listen 8080;
+    server_tokens off;
+    client_max_body_size 64k;
+
+    # Use the normalized path for both access control and upstream routing.
+    location / {
+        if ($uri !~ "^/(|login|dashboard|scoreboard|rules|favicon.ico|_next/static/.*|sounds/.*|api/(login|logout|check-auth|chat|config|download|match|notifications|passive-points|restart|scoreboard|submission-stats|submit-flag|hill))$") {
+            return 403;
+        }
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Admin-Token "";
+        proxy_set_header X-Middleware-Subrequest "";
+        proxy_set_header Connection "";
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_read_timeout 90s;
+        proxy_pass http://ctf_core:3000/;
+    }
+}
