@@ -1,3 +1,5 @@
+import { currentMatch } from "@/lib/match"
+import { roundAt, syncIssues } from "@/lib/flag-round"
 import { NextResponse } from "next/server"
 import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
@@ -13,7 +15,8 @@ export async function GET() {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
-    const teamName = account.name
+    const state = await currentMatch()
+    const errors = syncIssues(state, roundAt(state))
 
     // Connect to database
     await connectToDatabase()
@@ -28,19 +31,20 @@ export async function GET() {
     // Get submitted flags
     const submittedFlags = await Flag.find(
       {
-        "submissions.team": teamName,
+        matchId: state.matchId, "submissions.teamId": account.id,
       },
-      "value owner",
+      "value owner service round expiresAtMs",
     )
 
     return NextResponse.json({
       authenticated: true,
       team: team.name,
       score: team.score,
-      flags: team.flags,
+      flags: state.phase === "running" && errors && !errors.some(e => "team" + e.infraId === account.username) ? team.flags : [],
       submittedFlags: submittedFlags.map((flag) => ({
         value: flag.value,
         owner: flag.owner,
+        service: flag.service, round: flag.round, expiresAtMs: flag.expiresAtMs,
       })),
     })
   } catch (error) {

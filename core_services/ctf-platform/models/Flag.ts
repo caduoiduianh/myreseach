@@ -2,6 +2,11 @@ import mongoose, { Schema } from "mongoose"
 
 const FlagSchema = new Schema(
   {
+    matchId: String,
+    teamId: String,
+    service: { type: String, enum: ["web", "crypto", "reverse"] },
+    round: Number,
+    expiresAtMs: Number,
     value: {
       type: String,
       required: true,
@@ -15,6 +20,7 @@ const FlagSchema = new Schema(
     // Instead of a simple boolean, track which teams have submitted this flag
     submissions: [
       {
+        teamId: String,
         team: {
           type: String,
           ref: "Team",
@@ -30,5 +36,8 @@ const FlagSchema = new Schema(
     timestamps: true,
   },
 )
+
+FlagSchema.index({ matchId: 1, round: 1, teamId: 1, service: 1 },
+  { unique: true, partialFilterExpression: { matchId: { $exists: true } } })
 
 export default mongoose.models.Flag || mongoose.model("Flag", FlagSchema)

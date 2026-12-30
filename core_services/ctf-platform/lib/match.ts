@@ -2,11 +2,13 @@ import mongoose from "mongoose"
 import connect from "./mongodb"
 
 export type Phase = "waiting" | "running" | "paused" | "ended"
-type State = {
+export type State = {
   _id: string
   phase: Phase
   elapsedMs: number
   since: number
+  matchId?: string
+  flagSync?: { round: number, checkedAt: number, errors: { infraId: number, services: string[] }[] }
   ready?: { ids: string[], at: number }
   snapshot?: { scores: unknown[], stats: unknown[] }
 }

@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import socket
 import time
-import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -66,17 +66,54 @@ def preflight():
     return teams
 
 
-def update_flags(teams):
+def round_request(teams, round_no, action, **extra):
+    body = {"round": round_no, "teamIds": [t["teamId"] for t in teams], "action": action, **extra}
+    response = requests.post(f"{SCOREBOARD_API}/update-flag", json=body, headers=HEADERS, timeout=10)
+    response.raise_for_status()
+    return response.json()
+
+
+def verify_files(teams, round_no):
+    files = []
+    for team in teams:
+        values = []
+        for path in flag_files(team["infraId"]):
+            try:
+                if path.is_symlink() or not path.is_file():
+                    raise OSError("Invalid flag mount")
+                with path.open("rb") as source:
+                    values.append(source.read(128).decode("ascii"))
+            except (OSError, UnicodeError):
+                values.append(None)
+        files.append(values)
+    report = round_request(teams, round_no, "verify", files=files)
+    if not report["success"]:
+        for error in report["errors"]:
+            print(f"Flag mismatch on machine {error['infraId']}: {error['services']}")
+    return report["success"]
+
+
+def update_flags(teams, round_no):
     if fetch_teams_config() != teams:
         raise RuntimeError("Roster changed. Stop and verify machine assignments.")
-    for team in teams:
-        values = [str(uuid.uuid4()) for _ in FILES]
-        for path, value in zip(flag_files(team["infraId"]), values):
-            with path.open("r+") as output:
-                output.write(value)
-                output.truncate()
-        requests.post(f"{SCOREBOARD_API}/update-flag", json={**team, "flags": values},
-                      headers=HEADERS, timeout=5).raise_for_status()
+    rows = round_request(teams, round_no, "prepare")["rows"]
+    if len(rows) != len(teams):
+        raise RuntimeError("Incomplete flag round")
+    for team, row in zip(teams, rows):
+        if (any(row[key] != team[key] for key in ("infraId", "teamId"))
+                or len(row["flags"]) != len(FILES)
+                or any(not re.fullmatch("[0-9a-f-]{36}", value) for value in row["flags"])):
+            raise RuntimeError("Invalid service assignment")
+    for row in rows:
+        for path, value in zip(flag_files(row["infraId"]), row["flags"]):
+            try:
+                # Keep the inode used by the read-only service bind mount.
+                with open(path, "r+b", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW)) as output:
+                    output.write(value.encode("ascii"))
+                    output.truncate()
+            except OSError:
+                print(f"Unable to write {path}")
+    return verify_files(teams, round_no)
 
 
 def run_checks(teams, tick):
@@ -107,34 +144,43 @@ def report_ready(teams):
 def main():
     READY.unlink(missing_ok=True)
     teams = preflight()
-    state = match_clock()
-    if state["phase"] == "waiting":
-        update_flags(teams)
-        report_ready(teams)
-    last_ready = time.monotonic()
-    # Restarting the controller during play must not replace the current flags.
-    last_rotation = state["tick"] // 2
-    checked = -1
-    READY.touch()
-    print(f"Ready: {len(teams)} teams")
-    while True:
-        state = match_clock()
-        tick = state["tick"]
-        if state["phase"] == "ended":
-            READY.unlink(missing_ok=True)
-            return
-        if state["phase"] == "waiting" and time.monotonic() - last_ready >= 10:
-            if preflight() != teams:
-                raise RuntimeError("Roster changed. Restart the controller.")
-            report_ready(teams)
-            last_ready = time.monotonic()
-        if state["phase"] == "running":
-            if tick // 2 > last_rotation:
-                update_flags(teams)
-                last_rotation = tick // 2
-            if tick != checked and run_checks(teams, tick):
+    last_rotation = checked = -1
+    last_verify = 0
+    pending = None
+    # Slow SLA probes must not block flag expiry or file verification.
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        while True:
+            state = match_clock()
+            tick = state["tick"]
+            round_no = tick // 2
+            if state["phase"] == "ended":
+                READY.unlink(missing_ok=True)
+                return
+            if round_no != last_rotation:
+                synced = update_flags(teams, round_no)
+                last_rotation = round_no
+            elif time.monotonic() - last_verify >= 10:
+                synced = verify_files(teams, round_no)
+            else:
+                synced = None
+            if synced is not None:
+                if synced:
+                    if state["phase"] == "waiting":
+                        if preflight() != teams:
+                            raise RuntimeError("Roster changed. Restart the controller.")
+                        report_ready(teams)
+                    READY.touch()
+                else:
+                    READY.unlink(missing_ok=True)
+                last_verify = time.monotonic()
+            if pending and pending.done():
+                if not pending.result():
+                    checked = -1
+                pending = None
+            if state["phase"] == "running" and tick != checked and not pending:
+                pending = worker.submit(run_checks, teams, tick)
                 checked = tick
-        time.sleep(1)
+            time.sleep(1)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 import { currentAccount } from "@/lib/session"
-import { clock, matches, transition } from "@/lib/match"
+import { clock, currentMatch, matches, transition } from "@/lib/match"
 import { scores, stats } from "@/lib/standings"
+import { inSync, roundAt, syncIssues } from "@/lib/flag-round"
 import { lineup } from "@/lib/lineup"
 
 export async function POST(request: Request) {
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
     if (action === "start" && phase === "waiting") {
       const teams = await lineup()
       const ids = state.ready?.ids
-      if (!ready || !teams || teams.length !== ids?.length || teams.some((t, i) => t.teamId !== ids[i])) {
+      if (!inSync(state, 0) || !ready || !teams || teams.length !== ids?.length || teams.some((t, i) => t.teamId !== ids[i])) {
         return Response.json({ message: "Run game-start and wait for the controller to verify all teams" }, { status: 409 })
       }
       delete state.ready
@@ -37,4 +38,12 @@ export async function POST(request: Request) {
     await (await matches()).replaceOne({ _id: "current" }, state, { upsert: true })
     return Response.json(clock(state))
   })
+}
+
+export async function GET() {
+  if (!await currentAccount("admin")) return Response.json({ message: "Unauthorized" }, { status: 401 })
+  const state = await currentMatch()
+  const round = roundAt(state)
+  const errors = syncIssues(state, round)
+  return Response.json({ ...clock(state), round, errors, ready: clock(state).ready && inSync(state, round) })
 }

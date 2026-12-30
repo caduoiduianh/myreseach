@@ -18,6 +18,8 @@ import { TeamChat } from "@/components/team-chat"
 import RestartButtons from "@/components/RestartButtons"
 
 type SubmittedFlag = {
+  round: number
+  service: string
   value: string
   owner: string
 }
@@ -328,6 +330,7 @@ export default function DashboardPage() {
                             : "bg-blue-900/20 border-blue-700"
                         }`}
                       >
+                        <div className="text-xs text-gray-400">Round {submittedFlag.round + 1} · {submittedFlag.service}</div>
                         <div className="font-mono text-sm text-gray-300 break-all">{submittedFlag.value}</div>
                         <div className="mt-1 text-xs">
                           {submittedFlag.owner === team ? (

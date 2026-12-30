@@ -1,3 +1,4 @@
+import { inSync } from "@/lib/flag-round"
 import { lineup } from "@/lib/lineup"
 import { matches, transition } from "@/lib/match"
 
@@ -11,7 +12,7 @@ export async function POST(request: Request) {
   return transition(async state => {
     if (state.phase !== "waiting") return Response.json({ waiting: false })
     const teams = await lineup()
-    if (!teams || teams.length !== ids.length || teams.some((team, i) => team.teamId !== ids[i])) {
+    if (!inSync(state, 0) || !teams || teams.length !== ids.length || teams.some((team, i) => team.teamId !== ids[i])) {
       return Response.json({ error: "Roster changed" }, { status: 409 })
     }
     state.ready = { ids, at: Date.now() }

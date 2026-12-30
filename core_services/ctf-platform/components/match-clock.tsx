@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react"
 import type { Phase } from "@/lib/match"
 
-type Reading = { ready: boolean, phase: Phase, frozen: boolean, elapsedMs: number, received: number }
+type Reading = {
+  round?: number
+  errors?: { infraId: number, services: string[] }[] | null
+  ready: boolean, phase: Phase, frozen: boolean, elapsedMs: number, received: number }
 
 export function MatchClock({ admin = false }: { admin?: boolean }) {
   const [reading, setReading] = useState<Reading>()
@@ -17,7 +20,7 @@ export function MatchClock({ admin = false }: { admin?: boolean }) {
     let timeout: ReturnType<typeof setTimeout>
     async function sync() {
       try {
-        const res = await fetch("/api/match", { cache: "no-store" })
+        const res = await fetch(admin ? "/api/admin/match" : "/api/match", { cache: "no-store" })
         if (!res.ok) throw new Error()
         const data = await res.json()
         if (!stopped) setReading({ ...data, received: performance.now() })
@@ -29,7 +32,7 @@ export function MatchClock({ admin = false }: { admin?: boolean }) {
     void sync()
     const timer = setInterval(() => setNow(performance.now()), 500)
     return () => { stopped = true; clearTimeout(timeout); clearInterval(timer) }
-  }, [busy])
+  }, [admin, busy])
 
   async function change(action: string) {
     if (action === "end" && !confirm("End the match and publish final scores? This cannot be resumed.")) return
@@ -65,6 +68,13 @@ export function MatchClock({ admin = false }: { admin?: boolean }) {
       {frozen && <span className="text-amber-300">Public standings frozen</span>}
       {admin && phase === "waiting" && !reading.ready && (
         <span className="text-amber-300">Run game-start and wait for controller checks.</span>
+      )}
+      {admin && phase !== "ended" && reading.round !== undefined && (
+        <span className={reading.errors?.length === 0 ? "text-green-300" : "text-amber-300"}>
+          Round {reading.round + 1} · {reading.errors == null ? "Awaiting flag verification" :
+            reading.errors.length === 0 ? "Flags verified" :
+            reading.errors.map(e => "Machine " + e.infraId + " (" + e.services.join(", ") + ")").join(" · ")}
+        </span>
       )}
       {admin && actions.map(action => (
         <button key={action} disabled={busy || (action === "start" && !reading.ready)} onClick={() => change(action)}

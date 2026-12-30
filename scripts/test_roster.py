@@ -34,20 +34,32 @@ class RosterTest(unittest.TestCase):
         self.rows.reverse()
         self.rows[0]["name"] = "Renamed"
         self.assertEqual(bot.preflight(), original)
-        bot.update_flags(original)
-        self.assertEqual(bot.requests.post.call_count, 25)
-        for team, call in zip(original, bot.requests.post.call_args_list):
-            body = call.kwargs["json"]
-            self.assertEqual(body["teamId"], team["teamId"])
-            self.assertEqual(body["flags"], [p.read_text() for p in bot.flag_files(team["infraId"])])
+        rows = [dict(t, flags=[f"{i * 3 + j:036x}" for j in range(3)]) for i, t in enumerate(original)]
+        with patch.object(bot, "round_request", side_effect=[{"rows": rows}, {"success": True}]) as send:
+            self.assertTrue(bot.update_flags(original, 0))
+            self.assertEqual(send.call_args.kwargs["files"], [r["flags"] for r in rows])
+        for row in rows:
+            self.assertEqual(row["flags"], [p.read_text() for p in bot.flag_files(row["infraId"])])
+
+    def test_detect_file_drift(self):
+        teams = bot.preflight()
+        bot.flag_files(25)[1].write_text("changed")
+        bot.flag_files(25)[2].unlink()
+        error = dict(infraId=25, services=["crypto", "reverse"])
+        with patch.object(bot, "round_request", return_value={"success": False, "errors": [error]}) as send:
+            self.assertFalse(bot.verify_files(teams, 1))
+            self.assertEqual(send.call_args.kwargs["files"][-1], ["original", "changed", None])
 
     def test_server_clock_controls_bot(self):
         bot.READY = bot.ROOT / "ready"
         phases = [("waiting", 0), ("waiting", 0), ("running", 0), ("paused", 0),
                   ("running", 0), ("running", 1), ("running", 2), ("ended", 2)]
         states = [dict(phase=phase, tick=tick) for phase, tick in phases]
-        with patch.object(bot, "match_clock", side_effect=states), patch.object(bot.time, "sleep"), \
+        worker = Mock()
+        worker.submit.side_effect = lambda fn, *args: Mock(result=Mock(return_value=fn(*args)))
+        with patch.object(bot, "ThreadPoolExecutor") as pool, patch.object(bot, "match_clock", side_effect=states), patch.object(bot.time, "sleep"), \
                 patch.object(bot, "update_flags") as rotate, patch.object(bot, "run_checks") as checks:
+            pool.return_value.__enter__.return_value = worker
             bot.main()
         self.assertEqual(rotate.call_count, 2)
         self.assertEqual([call.args[1] for call in checks.call_args_list], [0, 1, 2])
@@ -76,7 +88,7 @@ class RosterTest(unittest.TestCase):
         teams = bot.preflight()
         self.rows[-1]["teamId"] = "f" * 24
         with self.assertRaises(RuntimeError):
-            bot.update_flags(teams)
+            bot.update_flags(teams, 0)
         bot.requests.post.assert_not_called()
         self.assertEqual(bot.flag_files(1)[0].read_text(), "original")
 

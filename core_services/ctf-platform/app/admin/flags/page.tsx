@@ -17,6 +17,8 @@ import { Plus, Trash2, Edit, RefreshCw, Search, Shield, CheckCircle } from "luci
 import { generateUUID } from "@/lib/uuid-generator"
 
 type FlagType = {
+  round?: number
+  service?: string
   _id: string
   value: string
   owner: string
@@ -318,10 +320,11 @@ export default function AdminFlagsPage() {
           <div className="flex justify-between items-center mb-6">
             <div>
               <h1 className="text-3xl font-bold text-purple-400">Flag Management</h1>
-              <p className="text-gray-400 mt-1">Create, edit, and remove flags</p>
+              <p className="text-gray-400 mt-1">Provisioned rounds are read-only</p>
             </div>
             <div className="flex gap-2">
               <Button
+                disabled={flags.some(f => f.round !== undefined)}
                 onClick={() => {
                   setShowAddForm(!showAddForm)
                   setEditingFlag(null)
@@ -454,7 +457,7 @@ export default function AdminFlagsPage() {
                 <tbody className="divide-y divide-gray-700">
                   {filteredFlags.map((flag) => (
                     <tr key={flag._id} className="bg-gray-800 hover:bg-gray-700">
-                      <td className="px-4 py-3 font-mono text-sm">{flag.value}</td>
+                      <td className="px-4 py-3 font-mono text-sm">{flag.value}{flag.round !== undefined && <div>Round {flag.round + 1} · {flag.service}</div>}</td>
                       <td className="px-4 py-3 text-gray-300">{flag.owner}</td>
                       <td className="px-4 py-3 text-center text-gray-300">{flag.submissions.length}</td>
                       <td className="px-4 py-3 text-center">
@@ -471,6 +474,7 @@ export default function AdminFlagsPage() {
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-2">
                           <Button
+                            disabled={flag.round !== undefined}
                             onClick={() => startEdit(flag)}
                             size="sm"
                             variant="outline"
@@ -480,6 +484,7 @@ export default function AdminFlagsPage() {
                             <span className="sr-only">Edit</span>
                           </Button>
                           <Button
+                            disabled={flag.round !== undefined}
                             onClick={() => handleDeleteFlag(flag._id)}
                             size="sm"
                             variant="outline"

@@ -1,4 +1,5 @@
-import { withMatch, closed } from "@/lib/match"
+import { roundAt, syncIssues } from "@/lib/flag-round"
+import { clock, withMatch, closed } from "@/lib/match"
 import { NextResponse } from "next/server"
 import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
@@ -42,7 +43,8 @@ export async function POST(request: Request) {
       await connectToDatabase()
 
       // Find the flag
-      const flagDoc = await Flag.findOne({ value: flag })
+      const round = roundAt(state)
+      const flagDoc = await Flag.findOne({ value: flag, matchId: state.matchId, round })
 
       if (!flagDoc) {
         return NextResponse.json(
@@ -55,17 +57,17 @@ export async function POST(request: Request) {
         )
       }
 
-      const self = flagDoc.owner === teamName
-      const owner = self ? null : await Team.findOne({ name: flagDoc.owner }).select("_id")
-      if (!self && !owner) {
+      const self = flagDoc.teamId === account.id
+      const owner = await Team.findOne({ _id: flagDoc.teamId, name: flagDoc.owner, flags: flag }).select("username")
+      const errors = syncIssues(state, round)
+      if (!state.matchId || !owner || !errors || errors.some(e => "team" + e.infraId === owner.username)) {
         return NextResponse.json({ success: false, message: "Owner unavailable" }, { status: 409 })
       }
-      // Claim once per team. Include the value and owner so a rotation cannot
-      // attach this submission to the next flag occupying the same document.
+      const elapsedMs = clock(state).elapsedMs
       const claim = await Flag.updateOne({
         _id: flagDoc._id, value: flag, owner: flagDoc.owner,
-        "submissions.team": { $ne: teamName },
-      }, { $push: { submissions: { team: teamName, submittedAt: new Date() } } })
+        expiresAtMs: { $gt: elapsedMs }, "submissions.teamId": { $ne: account.id },
+      }, { $push: { submissions: { teamId: account.id, team: teamName, submittedAt: new Date() } } })
       if (!claim.modifiedCount) {
         return NextResponse.json({
           message: "Flag expired or already submitted by your team.",

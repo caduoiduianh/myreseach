@@ -1,3 +1,4 @@
+import { currentMatch } from "./match"
 import Team from "@/models/Team"
 import Flag from "@/models/Flag"
 
@@ -15,22 +16,23 @@ export async function stats() {
   const teams = await Team.find({}, "name")
 
   // Get all flags with submissions
-  const flags = await Flag.find({}).select("owner submissions.team")
+  const { matchId } = await currentMatch()
+  const flags = matchId ? await Flag.find({ matchId }).select("teamId submissions.teamId") : []
 
   // Calculate stats
   return teams.map((team) => {
     // Count flags submitted by this team
     const submittedCount = flags.reduce((count, flag) => {
-      const hasSubmitted = flag.submissions.some((sub: { team: string }) => sub.team === team.name)
+      const hasSubmitted = flag.submissions.some((sub: { teamId: string }) => sub.teamId === String(team._id))
       return hasSubmitted ? count + 1 : count
     }, 0)
 
     // Count flags owned by this team
-    const ownedCount = flags.filter((flag) => flag.owner === team.name).length
+    const ownedCount = flags.filter((flag) => flag.teamId === String(team._id)).length
 
     // Count flags owned by this team that were captured by others
     const capturedCount = flags.reduce((count, flag) => {
-      if (flag.owner === team.name && flag.submissions.some((sub: { team: string }) => sub.team !== team.name)) {
+      if (flag.teamId === String(team._id) && flag.submissions.some((sub: { teamId: string }) => sub.teamId !== String(team._id))) {
         return count + 1
       }
       return count

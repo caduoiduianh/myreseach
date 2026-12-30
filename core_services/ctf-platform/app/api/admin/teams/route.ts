@@ -1,3 +1,4 @@
+import { currentMatch } from "@/lib/match"
 import { machineId } from "@/lib/roster"
 import bcrypt from "bcrypt"
 import { NextResponse } from "next/server"
@@ -52,6 +53,9 @@ export async function POST(request: Request) {
     const account = await currentAccount("admin")
     if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
+    }
+    if ((await currentMatch()).matchId) {
+      return NextResponse.json({ message: "Roster and flag records are locked after provisioning" }, { status: 409 })
     }
 
     const { name, username, password, flagsCount = 3 } = await request.json()

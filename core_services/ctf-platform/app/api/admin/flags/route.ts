@@ -1,3 +1,4 @@
+import { currentMatch } from "@/lib/match"
 import { NextResponse } from "next/server"
 import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
@@ -19,7 +20,8 @@ export async function GET() {
     await connectToDatabase()
 
     // Get all flags
-    const flags = await Flag.find({}).sort({ owner: 1 })
+    const { matchId } = await currentMatch()
+    const flags = await Flag.find(matchId ? { matchId } : {}).sort({ round: -1, owner: 1 })
 
     return NextResponse.json({ success: true, flags })
   } catch (error) {
@@ -35,6 +37,9 @@ export async function POST(request: Request) {
     const account = await currentAccount("admin")
     if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
+    }
+    if ((await currentMatch()).matchId) {
+      return NextResponse.json({ message: "Roster and flag records are locked after provisioning" }, { status: 409 })
     }
 
     const { owner, value } = await request.json()
