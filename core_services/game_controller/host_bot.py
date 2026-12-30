@@ -6,10 +6,10 @@ import time
 import uuid
 
 import requests
-import schedule
 
 NUM_TEAMS = int(os.environ["NUM_TEAMS"])
-SCOREBOARD_API = os.getenv("API_URL", "http://ctf_core:3000") + "/api/internal"
+API = os.getenv("API_URL", "http://ctf_core:3000") + "/api"
+SCOREBOARD_API = API + "/internal"
 HEADERS = {"x-admin-token": os.environ["ADMIN_SECRET_KEY"]}
 ROOT = Path("/challenges")
 READY = Path("/tmp/ctf-ready")
@@ -79,26 +79,61 @@ def update_flags(teams):
                       headers=HEADERS, timeout=5).raise_for_status()
 
 
-def run_checks(teams):
-    tick = int(time.time() // 30)
+def run_checks(teams, tick):
     for team in teams:
         status = {key: check_service(team["infraId"], key) for key in SERVICES}
         print(f"Machine {team['infraId']} | {status}")
-        requests.post(f"{SCOREBOARD_API}/update-status",
-                      json={**team, "services": status, "tick": tick},
-                      headers=HEADERS, timeout=5).raise_for_status()
+        response = requests.post(f"{SCOREBOARD_API}/update-status",
+                                 json={**team, "services": status, "tick": tick},
+                                 headers=HEADERS, timeout=5)
+        if response.status_code == 409:
+            # A pause, end or tick boundary interrupted this pass.
+            return False
+        response.raise_for_status()
+    return True
+
+
+def match_clock():
+    response = requests.get(f"{API}/match", timeout=5)
+    response.raise_for_status()
+    return response.json()
+
+
+def report_ready(teams):
+    requests.post(f"{SCOREBOARD_API}/ready", json={"teamIds": [t["teamId"] for t in teams]},
+                  headers=HEADERS, timeout=5).raise_for_status()
 
 
 def main():
     READY.unlink(missing_ok=True)
     teams = preflight()
-    update_flags(teams)
-    schedule.every(60).seconds.do(update_flags, teams)
-    schedule.every(30).seconds.do(run_checks, teams)
+    state = match_clock()
+    if state["phase"] == "waiting":
+        update_flags(teams)
+        report_ready(teams)
+    last_ready = time.monotonic()
+    # Restarting the controller during play must not replace the current flags.
+    last_rotation = state["tick"] // 2
+    checked = -1
     READY.touch()
     print(f"Ready: {len(teams)} teams")
     while True:
-        schedule.run_pending()
+        state = match_clock()
+        tick = state["tick"]
+        if state["phase"] == "ended":
+            READY.unlink(missing_ok=True)
+            return
+        if state["phase"] == "waiting" and time.monotonic() - last_ready >= 10:
+            if preflight() != teams:
+                raise RuntimeError("Roster changed. Restart the controller.")
+            report_ready(teams)
+            last_ready = time.monotonic()
+        if state["phase"] == "running":
+            if tick // 2 > last_rotation:
+                update_flags(teams)
+                last_rotation = tick // 2
+            if tick != checked and run_checks(teams, tick):
+                checked = tick
         time.sleep(1)
 
 

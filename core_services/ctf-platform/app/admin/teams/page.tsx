@@ -164,7 +164,7 @@ export default function AdminTeamsPage() {
           name: formData.name,
           username: formData.username,
           password: formData.password,
-          score: formData.score,
+          score: formData.score === editingTeam.score ? undefined : formData.score,
         }),
       })
 

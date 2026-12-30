@@ -1,3 +1,4 @@
+import { withMatch } from "./match"
 import connectToDatabase from "./mongodb"
 import Team from "@/models/Team"
 import Flag from "@/models/Flag"
@@ -62,35 +63,38 @@ export async function awardPassivePoints() {
     // Get current configuration
     const config = getCurrentConfig()
 
-    // Get all flags
-    const flags = await Flag.find({})
+    return await withMatch(async state => {
+      if (state.phase !== "running") return { pointsAwarded: 0, skipped: true }
+      // Get all flags
+      const flags = await Flag.find({})
 
-    // Track points awarded in this run
-    let pointsAwarded = 0
+      // Track points awarded in this run
+      let pointsAwarded = 0
 
-    // Process each flag
-    for (const flag of flags) {
-      // Check if any team other than the owner has submitted this flag
-      const otherTeamSubmissions = flag.submissions.filter((submission: { team: string }) => submission.team !== flag.owner)
+      // Process each flag
+      for (const flag of flags) {
+        // Check if any team other than the owner has submitted this flag
+        const otherTeamSubmissions = flag.submissions.filter((submission: { team: string }) => submission.team !== flag.owner)
 
-      // If no other team has submitted this flag, award points to the owner
-      if (otherTeamSubmissions.length === 0) {
-        const result = await Team.updateOne(
-          { name: flag.owner }, { $inc: { score: config.PASSIVE_POINTS_VALUE } },
-        )
-        if (result.matchedCount) pointsAwarded += config.PASSIVE_POINTS_VALUE
+        // If no other team has submitted this flag, award points to the owner
+        if (otherTeamSubmissions.length === 0) {
+          const result = await Team.updateOne(
+            { name: flag.owner }, { $inc: { score: config.PASSIVE_POINTS_VALUE } },
+          )
+          if (result.matchedCount) pointsAwarded += config.PASSIVE_POINTS_VALUE
+        }
       }
-    }
 
-    // Update status
-    const now = new Date()
-    passivePointsStatus.lastRun = now
-    passivePointsStatus.nextRun = new Date(now.getTime() + config.PASSIVE_POINTS_INTERVAL)
-    passivePointsStatus.pointsAwarded += pointsAwarded
+      // Update status
+      const now = new Date()
+      passivePointsStatus.lastRun = now
+      passivePointsStatus.nextRun = new Date(now.getTime() + config.PASSIVE_POINTS_INTERVAL)
+      passivePointsStatus.pointsAwarded += pointsAwarded
 
-    console.log(`Passive points run complete. Awarded ${pointsAwarded} points.`)
+      console.log(`Passive points run complete. Awarded ${pointsAwarded} points.`)
 
-    return { pointsAwarded }
+      return { pointsAwarded }
+    })
   } catch (error) {
     console.error("Error in passive points calculation:", error)
     return { error: "Failed to award passive points" }

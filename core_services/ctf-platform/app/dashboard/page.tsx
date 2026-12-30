@@ -1,5 +1,6 @@
 "use client"
 
+import { MatchClock } from "@/components/match-clock"
 import type React from "react"
 
 import { useState, useEffect } from "react"
@@ -243,6 +244,7 @@ export default function DashboardPage() {
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-8">
+          <MatchClock />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Card className="bg-gray-800 border-gray-700">

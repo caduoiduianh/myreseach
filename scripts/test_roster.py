@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core_services/game_controller"))
 with patch.dict(os.environ, NUM_TEAMS="25", ADMIN_SECRET_KEY="fixture"), \
-        patch.dict(sys.modules, schedule=Mock(), requests=Mock()):
+        patch.dict(sys.modules, requests=Mock()):
     import host_bot as bot
 
 
@@ -40,6 +40,18 @@ class RosterTest(unittest.TestCase):
             body = call.kwargs["json"]
             self.assertEqual(body["teamId"], team["teamId"])
             self.assertEqual(body["flags"], [p.read_text() for p in bot.flag_files(team["infraId"])])
+
+    def test_server_clock_controls_bot(self):
+        bot.READY = bot.ROOT / "ready"
+        phases = [("waiting", 0), ("waiting", 0), ("running", 0), ("paused", 0),
+                  ("running", 0), ("running", 1), ("running", 2), ("ended", 2)]
+        states = [dict(phase=phase, tick=tick) for phase, tick in phases]
+        with patch.object(bot, "match_clock", side_effect=states), patch.object(bot.time, "sleep"), \
+                patch.object(bot, "update_flags") as rotate, patch.object(bot, "run_checks") as checks:
+            bot.main()
+        self.assertEqual(rotate.call_count, 2)
+        self.assertEqual([call.args[1] for call in checks.call_args_list], [0, 1, 2])
+        self.assertFalse(bot.READY.exists())
 
     def test_bad_assignments(self):
         for bad in [self.rows[:-1], self.rows[1:] + [self.rows[1]],

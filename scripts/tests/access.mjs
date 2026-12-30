@@ -80,8 +80,35 @@ const flags = [randomUUID(), randomUUID(), randomUUID()]
 await api("internal/update-flag", 404, { headers: bot, body: { ...lineup[1], infraId: 1, flags } })
 await api("internal/update-flag", 400, { headers: bot, body: { ...lineup[1], flags: flags.slice(1) } })
 await api("internal/update-flag", 200, { headers: bot, body: { ...lineup[1], flags } })
-const statusBody = { ...lineup[1], tick: Math.floor(Date.now() / 30000),
+const statusBody = { ...lineup[1], tick: 0,
   services: { web: true, crypto: true, reverse: true } }
+const match = async () => (await api("match", 200)).data
+const control = async (action, status = 200) =>
+  (await api("admin/match", status, { ...admin, body: { action } })).data
+async function blocked() {
+  await api("submit-flag", 409, { ...team, body: { flag: flags[0] } })
+  await api("internal/update-status", 409, { headers: bot, body: statusBody })
+  await api(target, 409, { ...admin, method: "PUT", body: { score: 10 } })
+}
+assert.equal((await match()).phase, "waiting")
+await blocked()
+for (const credentials of [{}, team, { headers: bot }]) {
+  await api("admin/match", 401, { ...credentials, body: { action: "start" } })
+}
+await control("resume", 409)
+await control("start", 409)
+const teamIds = lineup.map(t => t.teamId)
+await api("internal/ready", 401, { ...team, body: { teamIds } })
+await api("internal/ready", 409, { headers: bot, body: { teamIds: [...teamIds].reverse() } })
+await api("internal/ready", 200, { headers: bot, body: { teamIds } })
+assert.equal((await match()).ready, true)
+assert.equal((await control("start")).phase, "running")
+await control("start", 409)
+await api("internal/update-status", 409, { headers: bot, body: { ...statusBody, tick: 1 } })
+const paused = await control("pause")
+await blocked()
+assert.equal((await match()).elapsedMs, paused.elapsedMs)
+assert.equal((await control("resume")).elapsedMs >= paused.elapsedMs, true)
 const retries = await Promise.all(Array.from({ length: 4 }, () =>
   api("internal/update-status", 200, { headers: bot, body: statusBody })))
 assert.equal(retries.filter(r => r.data.applied).length, 1)
@@ -89,8 +116,24 @@ assert.equal(retries.reduce((sum, r) => sum + r.data.scoreChange, 0), 30)
 await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, infraId: 1 } })
 await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, teamId: "0".repeat(24) } })
 await api("internal/update-status", 400, { headers: bot, body: { ...statusBody, services: {} } })
+const before = (await api("scoreboard", 200)).data
+const stats = (await api("submission-stats", 200)).data
+assert.equal((await control("freeze")).frozen, true)
 await Promise.all(flags.map(flag => api("submit-flag", 200, { ...team, body: { flag } })))
 await api("submit-flag", 400, { ...team, body: { flag: flags[0] } })
+assert.deepEqual((await api("scoreboard", 200)).data, before)
+assert.deepEqual((await api("submission-stats", 200)).data, stats)
+assert.equal((await api("check-auth", 200, team)).data.score, 600)
+assert.equal((await control("unfreeze")).frozen, false)
+assert.notDeepEqual((await api("submission-stats", 200)).data, stats)
+await control("freeze")
+await control("pause")
+const ended = await control("end")
+assert.equal(ended.phase, "ended")
+assert.equal(ended.frozen, false)
+await blocked()
+await control("resume", 409)
+await control("start", 409)
 const scores = (await api("scoreboard", 200)).data.scores
 assert.equal(scores.find(t => t.team === teams[0].name).score, 600)
 assert.equal(scores.find(t => t.team === teams[1].name).score, -120)

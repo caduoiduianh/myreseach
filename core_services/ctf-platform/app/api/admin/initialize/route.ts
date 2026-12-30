@@ -1,3 +1,4 @@
+import { matches, transition } from "@/lib/match"
 import { machineId, teamCount, validFlags } from "@/lib/roster"
 import bcrypt from "bcrypt"
 import { NextResponse } from "next/server"
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
 
     // Finish validation and expensive password hashing before touching current data.
     const values = new Set<string>()
-    const prepared = []
+    const prepared: { name: string, username: string, flags: string[], password: string, score: number }[] = []
     for (const team of teams) {
       const flags = team.flags ?? generateFlags(flagsPerTeam)
       if (!validFlags(flags)) {
@@ -68,37 +69,43 @@ export async function POST(request: Request) {
         password: await bcrypt.hash(team.password, 12), score: 0 })
     }
 
-    // First, clear any existing data
-    await Team.deleteMany({})
-    await Flag.deleteMany({})
-    await ChatMessage.deleteMany({}) // Clear all chat messages
+    return await transition(async state => {
+      if (state.phase === "running" || state.phase === "paused") {
+        return Response.json({ message: "End the current match first" }, { status: 409 })
+      }
+      await (await matches()).deleteOne({ _id: "current" })
+      // First, clear any existing data
+      await Team.deleteMany({})
+      await Flag.deleteMany({})
+      await ChatMessage.deleteMany({}) // Clear all chat messages
 
-    // Create teams with the provided data
-    const createdTeams = []
+      // Create teams with the provided data
+      const createdTeams = []
 
-    for (const row of prepared) {
-      const team = await Team.create(row)
-      const flags = row.flags
+      for (const row of prepared) {
+        const team = await Team.create(row)
+        const flags = row.flags
 
-      createdTeams.push({
-        name: team.name,
-        username: team.username,
+        createdTeams.push({
+          name: team.name,
+          username: team.username,
+        })
+
+        // Create flag documents
+        const flagDocs = flags.map((flag: string) => ({
+          value: flag,
+          owner: team.name,
+          submissions: [], // Initialize with empty submissions array
+        }))
+
+        await Flag.insertMany(flagDocs)
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: "Competition initialized successfully",
+        teams: createdTeams,
       })
-
-      // Create flag documents
-      const flagDocs = flags.map((flag: string) => ({
-        value: flag,
-        owner: team.name,
-        submissions: [], // Initialize with empty submissions array
-      }))
-
-      await Flag.insertMany(flagDocs)
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: "Competition initialized successfully",
-      teams: createdTeams,
     })
   } catch (error) {
     console.error("Initialization error:", error)

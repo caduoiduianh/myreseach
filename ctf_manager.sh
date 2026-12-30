@@ -53,13 +53,13 @@ function start_bot() {
         return 1
     }
     
-    echo -e "${GREEN} ✅ BOT STARTED!${NC}"
+    echo -e "${GREEN} ✅ BOT READY! Use Admin Dashboard to control match time.${NC}"
     echo -e "   - View logs: ./ctf_manager.sh monitor"
 }
 
 # 3. STOP BOT (Keep Web running)
 function stop_bot() {
-    echo -e "${YELLOW} Stopping Bot...${NC}"
+    echo -e "${YELLOW} Stopping Bot. This does not pause scoring. Use Pause or End on Admin Dashboard first.${NC}"
     cd "$ROOT_DIR" || exit
     docker compose stop game_bot || return 1
     echo -e "Bot stopped. Other scoring routes remain active."
