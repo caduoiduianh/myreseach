@@ -219,6 +219,50 @@ await api("check-auth", 401, other)
 await api("login", 401, { body: teams[0] })
 await api("login", 200, { body: teams[1] })
 await api(target, 409, { ...admin, method: "DELETE" })
+// Independent match, no service controller or A&D scores.
+await api("admin/initialize", 200, { ...admin, body: { teams, mode: "koth" } })
+assert.equal((await match()).mode, "koth")
+const players = await Promise.all(teams.map(async credentials => (await api("login", 200, { body: credentials }))))
+const hill = async (action, status = 200) =>
+  (await api("admin/hill", status, { ...admin, body: { target: "North", action } })).data
+const claim = (who, code, status) => api("hill", status, {
+  ...who, body: { target: "North", action: "claim", code, teamId: "ignored" },
+})
+await hill("issue", 409)
+await api("admin/hill", 401, players[0])
+await control("start")
+await api("internal/update-status", 409, { headers: bot, body: statusBody })
+await api("submit-flag", 409, { ...players[0], body: { flag: flags[0] } })
+const proof = (await hill("issue")).code
+assert.ok(!JSON.stringify((await api("hill", 200)).data).includes(proof))
+await claim(players[0], "not-a-proof", 409)
+const simultaneous = await Promise.all(players.map(async player => (await fetch(origin + "/api/hill", {
+  method: "POST", headers: { cookie: player.cookie, origin, "Content-Type": "application/json" },
+  body: JSON.stringify({ action: "claim", target: "North", code: proof }),
+})).status))
+assert.deepEqual([...simultaneous].sort(), [200, 409])
+const second = players[simultaneous.indexOf(409)]
+await claim(second, proof, 409)
+await control("freeze")
+const frozen = (await api("hill", 200)).data
+const code = (await hill("issue")).code
+await control("pause")
+await claim(second, code, 409)
+await control("resume")
+await claim(second, code, 200)
+assert.deepEqual((await api("hill", 200)).data, frozen)
+await control("unfreeze")
+await hill("offline")
+await hill("issue", 409)
+await hill("online")
+assert.equal((await api("hill", 200)).data.targets[0].owner, null)
+await control("end")
+const finalBoard = (await api("scoreboard", 200)).data
+await claim(second, proof, 409)
+assert.deepEqual((await api("scoreboard", 200)).data, finalBoard)
+const review = (await api("admin/ledger", 200, admin)).data
+assert.equal(review.entries.length, 4)
+assert.ok(review.teams.every(t => t.score === t.replayed))
 await api("admin/initialize", 200, { ...admin, body: { teams } })
 const newLineup = await roster()
 await api("admin/teams/" + newLineup[0].teamId, 200, { ...admin, method: "DELETE" })

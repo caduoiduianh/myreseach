@@ -6,11 +6,12 @@ import { getCurrentConfig } from "@/lib/config"
 // Get current configuration (public endpoint for rules page)
 export async function GET() {
   try {
-    const config = (await currentMatch()).settings ?? getCurrentConfig()
+    const state = await currentMatch()
+    const config = state.settings ?? getCurrentConfig()
 
     return NextResponse.json({
       success: true,
-      config, rules,
+      config, rules: state.hills ? { version: "koth-1", ties: "shared", pointsPerSecond: 1 } : rules,
     })
   } catch (error) {
     console.error("Error getting configuration:", error)

@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto"
+import { newHills } from "@/lib/hill"
+import { stopPassivePoints } from "@/lib/passive-points"
 import { events } from "@/lib/ledger"
 import { matches, transition } from "@/lib/match"
 import { machineId, teamCount, validFlags } from "@/lib/roster"
@@ -31,10 +34,10 @@ export async function POST(request: Request) {
 
     // Parse the request body
     const body = await request.json()
-    const { teams, flagsPerTeam = 3 } = body
+    const { teams, mode = "ad", flagsPerTeam = 3 } = body
 
     // Validate teams data
-    if (!teams || !Array.isArray(teams) || teams.length === 0 || teams.length !== teamCount() || flagsPerTeam !== 3) {
+    if (!["ad", "koth"].includes(mode) || !teams || !Array.isArray(teams) || teams.length === 0 || teams.length !== teamCount() || flagsPerTeam !== 3) {
       return NextResponse.json(
         { success: false, message: "Provide exactly NUM_TEAMS teams with three flags each." },
         { status: 400 },
@@ -74,8 +77,10 @@ export async function POST(request: Request) {
       if (state.phase === "running" || state.phase === "paused") {
         return Response.json({ message: "End the current match first" }, { status: 409 })
       }
+      stopPassivePoints()
       const db = await matches()
       await db.replaceOne({ _id: "current" }, { phase: "waiting", since: 0, elapsedMs: 0,
+        ...(mode === "koth" ? { hills: newHills(), matchId: randomUUID() } : {}),
         ...(state.settings ? { settings: state.settings } : {}) }, { upsert: true })
       // First, clear any existing data
       await Team.deleteMany({})
@@ -87,7 +92,7 @@ export async function POST(request: Request) {
       const createdTeams = []
 
       for (const row of prepared) {
-        const team = await Team.create(row)
+        const team = await Team.create(mode === "koth" ? { ...row, flags: [] } : row)
         const flags = row.flags
 
         createdTeams.push({
@@ -95,6 +100,7 @@ export async function POST(request: Request) {
           username: team.username,
         })
 
+        if (mode === "koth") continue
         // Create flag documents
         const flagDocs = flags.map((flag: string) => ({
           value: flag,

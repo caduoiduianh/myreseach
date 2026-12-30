@@ -1,14 +1,16 @@
 "use client"
 
+import { HillPanel } from "./hill-panel"
 import { useEffect, useState } from "react"
 import type { Phase } from "@/lib/match"
 
 type Reading = {
+  mode: "ad" | "koth"
   round?: number
   errors?: { infraId: number, services: string[] }[] | null
   ready: boolean, phase: Phase, frozen: boolean, elapsedMs: number, received: number }
 
-export function MatchClock({ admin = false }: { admin?: boolean }) {
+export function MatchClock({ admin = false, player = false, onMode }: { admin?: boolean, player?: boolean, onMode?: (value: boolean) => void }) {
   const [reading, setReading] = useState<Reading>()
   const [now, setNow] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -23,7 +25,10 @@ export function MatchClock({ admin = false }: { admin?: boolean }) {
         const res = await fetch(admin ? "/api/admin/match" : "/api/match", { cache: "no-store" })
         if (!res.ok) throw new Error()
         const data = await res.json()
-        if (!stopped) setReading({ ...data, received: performance.now() })
+        if (!stopped) {
+          setReading({ ...data, received: performance.now() })
+          onMode?.(data.mode === "koth")
+        }
       } catch {
         if (!stopped) setReading(undefined)
       }
@@ -32,7 +37,7 @@ export function MatchClock({ admin = false }: { admin?: boolean }) {
     void sync()
     const timer = setInterval(() => setNow(performance.now()), 500)
     return () => { stopped = true; clearTimeout(timeout); clearInterval(timer) }
-  }, [admin, busy])
+  }, [admin, busy, onMode])
 
   async function change(action: string) {
     if (action === "end" && !confirm("End the match and publish final scores? This cannot be resumed.")) return
@@ -62,7 +67,7 @@ export function MatchClock({ admin = false }: { admin?: boolean }) {
     paused: ["resume", ...(frozen ? ["unfreeze"] : []), "end"], ended: [],
   }[phase]
   return (
-    <section aria-label="Match clock" className="mb-6 flex flex-wrap items-center gap-4 rounded-lg border border-gray-700 bg-gray-800 p-4">
+    <><section aria-label="Match clock" className="mb-6 flex flex-wrap items-center gap-4 rounded-lg border border-gray-700 bg-gray-800 p-4">
       <strong className="capitalize text-white">{phase}</strong>
       <span className="font-mono text-xl text-blue-300">{time}</span>
       {frozen && <span className="text-amber-300">Public standings frozen</span>}
@@ -84,5 +89,6 @@ export function MatchClock({ admin = false }: { admin?: boolean }) {
       ))}
       {error && <span role="alert" className="text-red-300">{error}</span>}
     </section>
+    {reading.mode === "koth" && <HillPanel running={phase === "running"} admin={admin} player={player} />}</>
   )
 }

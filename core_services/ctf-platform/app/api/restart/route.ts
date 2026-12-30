@@ -3,6 +3,7 @@ import { rename, writeFile } from "node:fs/promises"
 import { NextResponse } from "next/server"
 import { currentAccount } from "@/lib/session"
 import { machineId } from "@/lib/roster"
+import { currentMatch } from "@/lib/match"
 import Team from "@/models/Team"
 
 const error = (status: number, message: string) => NextResponse.json({ error: message }, { status })
@@ -10,6 +11,7 @@ const error = (status: number, message: string) => NextResponse.json({ error: me
 export async function POST(request: Request) {
   const account = await currentAccount("team")
   if (!account) return error(401, "Sign in as a team")
+  if ((await currentMatch()).hills) return error(409, "Not an A&D match")
   const body = await request.json().catch(() => null)
   if (!body || typeof body.service !== "string" || !["web", "crypto", "reverse"].includes(body.service)) {
     return error(400, "Invalid service")

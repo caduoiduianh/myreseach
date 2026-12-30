@@ -331,3 +331,12 @@ Tạo từng peer trong WG-Easy tại 127.0.0.1:51821. Xác minh địa chỉ th
 Mọi kết nối của người chơi đi tới 10.8.0.1 trong VPN. Web ở cổng 3000. Cổng SSH là 2200 + i, chỉ cho phép bốn IP của đội i. Web, reverse và crypto của đội i lần lượt ở cổng 8100 + i, 8200 + i và 8300 + i. Giao diện quản trị chỉ dùng trên loopback của VM. Giữ APP_ORIGIN trống nếu dùng hai địa chỉ truy cập này. Không chạy scripts/vpn_acl.sh trên host. WG-Easy gọi script trong namespace riêng.
 
 Trước giải, kiểm tra một peer từng đội, truy cập đúng SSH, từ chối SSH chéo, trang quản trị và API bot. Kiểm tra từ máy LAN chưa kết nối VPN. Nếu sai, dừng VPN và chưa mở trận. Khi nâng cấp, sao lưu cấu hình cũ và tạo lại cấu hình client với AllowedIPs 10.8.0.1/32.
+
+## King of the Hill
+
+Chọn KoTH khi khởi tạo đội và mở trận từ trang quản trị. Một trọng tài theo dõi ba mục tiêu North, Central và South. Trọng tài tự xác minh quyền kiểm soát theo đề thi, cấp mã trong bảng điều khiển và chuyển riêng cho đội đạt yêu cầu. Không gửi mã qua chat chung. Đội nộp mã ở dashboard. Hệ thống này cần người xác minh, chưa có tác nhân tự xác minh trên máy mục tiêu.
+
+- Mỗi mục tiêu có tối đa một chủ. Mã dùng một lần, hết hạn sau 60 giây thi đấu hoặc khi cấp mã mới cho cùng mục tiêu. Server nhận lần hợp lệ đầu tiên. Đội đang giữ không thể tự nhận lại.
+- Mỗi giây giữ mỗi mục tiêu được 1 điểm. Cộng theo mili giây, bằng điểm cùng hạng. KoTH không tính flag, SLA hay điểm thụ động.
+- Trọng tài có thể trả về trung lập hoặc báo offline. Cả hai thao tác xóa chủ và mã. Đưa online trở lại ở trạng thái trung lập.
+- Pause dừng đồng hồ và việc chuyển quyền. Freeze chỉ giữ nguyên bảng công khai. End chốt điểm và công khai kết quả. Kiểm tra từng khoảng giữ tại `/api/admin/ledger` trước khi mở trận mới.
