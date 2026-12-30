@@ -1,5 +1,6 @@
 "use client"
 
+import { MatchClock } from "@/components/match-clock"
 import type React from "react"
 
 import { useState, useEffect } from "react"
@@ -17,6 +18,8 @@ import { TeamChat } from "@/components/team-chat"
 import RestartButtons from "@/components/RestartButtons"
 
 type SubmittedFlag = {
+  round: number
+  service: string
   value: string
   owner: string
 }
@@ -243,6 +246,7 @@ export default function DashboardPage() {
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-8">
+          <MatchClock />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <Card className="bg-gray-800 border-gray-700">
@@ -326,6 +330,7 @@ export default function DashboardPage() {
                             : "bg-blue-900/20 border-blue-700"
                         }`}
                       >
+                        <div className="text-xs text-gray-400">Round {submittedFlag.round + 1} · {submittedFlag.service}</div>
                         <div className="font-mono text-sm text-gray-300 break-all">{submittedFlag.value}</div>
                         <div className="mt-1 text-xs">
                           {submittedFlag.owner === team ? (

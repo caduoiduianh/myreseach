@@ -1,3 +1,5 @@
+import { currentMatch } from "@/lib/match"
+import { machineId } from "@/lib/roster"
 import bcrypt from "bcrypt"
 import { NextResponse } from "next/server"
 import { currentAccount, validPassword } from "@/lib/session"
@@ -52,13 +54,16 @@ export async function POST(request: Request) {
     if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
+    if ((await currentMatch()).matchId) {
+      return NextResponse.json({ message: "Roster and flag records are locked after provisioning" }, { status: 409 })
+    }
 
-    const { name, username, password, flagsCount = 5 } = await request.json()
+    const { name, username, password, flagsCount = 3 } = await request.json()
 
     // Validate input
-    if (!name || !username || !validPassword(password) || !Number.isInteger(flagsCount) || flagsCount < 1 || flagsCount > 100) {
+    if (typeof name !== "string" || !name.trim() || !machineId(username) || !validPassword(password) || flagsCount !== 3) {
       return NextResponse.json(
-        { message: "Check the name, username, password (12 characters to 72 bytes) and flag count (1–100)", success: false },
+        { message: "Use a team name, assigned teamN login, password (12 characters to 72 bytes) and 3 flags", success: false },
         { status: 400 },
       )
     }

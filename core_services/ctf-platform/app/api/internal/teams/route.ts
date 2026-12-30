@@ -1,24 +1,12 @@
-import { NextResponse } from "next/server";
-import { headers } from "next/headers";
-import Team from "../../../../models/Team"; 
-import connectDB from "../../../../lib/mongodb"; 
+import { lineup } from "@/lib/lineup"
 
-
-export async function GET() {
-  try {
-    await connectDB();
-    const headersList = await headers();
-    const token = headersList.get("x-admin-token");
-    
-    if (!process.env.ADMIN_SECRET_KEY || token !== process.env.ADMIN_SECRET_KEY) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const teams = await Team.find({}).select("name username");
-    return NextResponse.json(teams, { status: 200 });
-
-  } catch (error) {
-    console.error("Error fetching teams:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+export async function GET(request: Request) {
+  const secret = process.env.ADMIN_SECRET_KEY
+  if (!secret || request.headers.get("x-admin-token") !== secret) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 })
   }
+
+  const roster = await lineup()
+  return roster ? Response.json(roster) :
+    Response.json({ error: "Incomplete machine or service assignments" }, { status: 409 })
 }

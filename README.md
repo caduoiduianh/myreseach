@@ -281,3 +281,31 @@ bash scripts/tests/restart.sh
 ```
 
 Bài thử restart dùng tiến trình ngủ để kiểm tra cơ chế chuyển tín hiệu. Cần tổng duyệt thêm với các dịch vụ thật, VPN, tài khoản SSH và VM khôi phục riêng.
+
+### Kiểm tra trước khi chạy bot
+
+Dùng đủ tài khoản từ `team1` đến `teamN` theo `NUM_TEAMS` (1–25). Tên hiển thị có thể đổi. Tài khoản gắn cố định với máy. Bot và API phải được cập nhật cùng nhau vì mỗi báo cáo dùng cả ID MongoDB của đội và số máy. Dừng bot trước khi thay danh sách đội hoặc sửa flag thủ công.
+
+Chạy `./ctf_manager.sh start` để sinh lại cấu hình Compose và khởi động hạ tầng. Chỉ khởi tạo dữ liệu cho giải mới. Nếu nâng cấp giải cũ, kiểm tra tài khoản và ba flag mỗi đội trước khi chạy `game-start`. Nếu danh sách chưa khớp, giữ nguyên dữ liệu và kiểm tra lại bản sao lưu cùng cấu hình. Khởi tạo lại sẽ xóa điểm.
+
+`game-start` chờ bot kiểm tra danh sách, ba tệp flag và ba dịch vụ web, crypto, reverse của từng đội, rồi đồng bộ lượt flag đầu tiên. Nếu thất bại, xem `docker compose logs game_bot`. Sau khi bắt đầu, dịch vụ hỏng được tính vào SLA. Chạy `python3 scripts/test_roster.py` để thử với 25 đội giả lập.
+
+### Điều khiển trận trên trang Admin Dashboard
+
+1. Chạy `./ctf_manager.sh game-start` để chuẩn bị bot. Trong trạng thái Waiting, bot cấp flag đầu và kiểm tra lại các dịch vụ định kỳ. Nút **Start** cần xác nhận đúng danh sách máy từ bot trong vòng 30 giây.
+2. Bấm **Start** để tính giờ và nhận điểm. Đồng hồ đếm thời gian thi thực tế. Mỗi lượt SLA dài 30 giây tính từ lúc bắt đầu. Máy chủ từ chối báo cáo sai lượt.
+3. **Pause** dừng đồng hồ và chặn điểm từ nộp flag, SLA, điểm thụ động và sửa điểm thủ công. **Resume** tiếp tục từ thời gian đã lưu. Nếu cần bảo trì, bấm Pause trước khi dừng bot. Lệnh `game-stop` chỉ dừng container của bot.
+4. **Freeze** giữ nguyên bảng điểm và thống kê công khai. Trận vẫn chạy, đội vẫn xem được điểm của mình. **Unfreeze** công bố số liệu hiện tại.
+5. **End** kết thúc trận và công bố điểm. Không thể tiếp tục trận đã kết thúc. Sao lưu dữ liệu trước khi khởi tạo giải mới.
+
+Triển khai một tiến trình web như Compose mặc định. MongoDB lưu trạng thái trận và bản chụp bảng điểm. Tiến trình web đợi các lượt ghi điểm đã tiếp nhận hoàn tất trước khi đổi trạng thái. Nếu máy chủ bị ngắt khi đang Running, đồng hồ vẫn tính thời gian gián đoạn. Tạm dừng trước khi sao lưu. Cập nhật web và bot cùng nhau giữa các giải.
+
+### Vòng đời flag
+
+Mỗi lượt dài 60 giây thi đấu, tương ứng hai lượt SLA. Tạm dừng cũng dừng hạn dùng. Giao diện đánh số từ 1, API tính từ 0. Máy chủ cấp riêng cho web, crypto và reverse theo mã trận, ID đội và lượt. Cấp lại trong cùng lượt giữ nguyên giá trị và lịch sử. Flag cũ hết hiệu lực tại ranh giới lượt, kể cả khi bot chưa ghi xong tệp mới.
+
+Bot ghi vào các tệp đã mount, đọc lại ngay rồi đối chiếu với máy chủ khoảng 10 giây một lần. Nếu một dịch vụ lệch, Admin Dashboard hiển thị số máy và dịch vụ. Máy chủ từ chối nộp flag của máy đó cho đến khi khớp lại. Khi chưa có xác nhận trong lượt hoặc xác nhận đã cũ từ 30 giây, máy chủ tạm ngừng nhận flag. Điểm thụ động chỉ chạy khi tất cả máy đã khớp. SLA vẫn được kiểm tra riêng.
+
+Nếu có cảnh báo, bấm **Pause**, kiểm tra các mount và quyền ghi, chạy `./ctf_manager.sh game-stop` rồi `./ctf_manager.sh game-start` để bot đồng bộ lại. Đợi **Flags verified** trước khi **Resume**. Giữ nguyên dữ liệu giải trong lúc xử lý. Không ghi giá trị flag vào nhật ký.
+
+Sau lần cấp đầu, không thêm hoặc xóa đội và không sửa hay xóa bản ghi flag thủ công. Thống kê tính toàn bộ các lượt của giải hiện tại. Sao lưu trước khi khởi tạo giải mới vì thao tác khởi tạo vẫn xóa lịch sử cũ. Không nâng cấp giữa trận từ bản chưa có ID trận và lượt.

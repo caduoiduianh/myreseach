@@ -1,3 +1,5 @@
+import { currentMatch } from "@/lib/match"
+import { transition } from "@/lib/match"
 import bcrypt from "bcrypt"
 import { NextResponse } from "next/server"
 import { currentAccount, validPassword } from "@/lib/session"
@@ -61,42 +63,52 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     // Connect to database
     await connectToDatabase()
 
-    // Find the team
-    const team = await Team.findById(id)
-
-    if (!team) {
-      return NextResponse.json({ message: "Team not found", success: false }, { status: 404 })
-    }
-
-    const oldName = team.name
-    // Update team fields if provided
-    if (name !== undefined) team.name = name
-    if (username !== undefined) team.username = username
-    if (password !== undefined && password !== "") {
-      if (!validPassword(password)) {
-        return NextResponse.json({ message: "Use at least 12 characters and at most 72 bytes" }, { status: 400 })
+    return await transition(async state => {
+      if (score !== undefined && (state.phase !== "running" || !Number.isSafeInteger(score))) {
+        return Response.json({ message: "Score changes require a running match and integer points" }, { status: 409 })
       }
-      team.password = await bcrypt.hash(password, 12)
-      team.sessionVersion = (team.sessionVersion ?? 0) + 1
-    }
-    if (score !== undefined) team.score = score
+      // Find the team
+      const team = await Team.findById(id)
 
-    await team.save()
+      if (!team) {
+        return NextResponse.json({ message: "Team not found", success: false }, { status: 404 })
+      }
 
-    // If name was changed, update flag ownership
-    if (name !== undefined && name !== oldName) {
-      await Flag.updateMany({ owner: oldName }, { owner: name })
-    }
+      const oldName = team.name
+      if ((username !== undefined && username !== team.username) ||
+          (name !== undefined && (typeof name !== "string" || !name.trim()))) {
+        return NextResponse.json({ message: "Machine login is fixed. Provide a valid display name." }, { status: 400 })
+      }
+      if (name !== undefined) team.name = name
 
-    return NextResponse.json({
-      success: true,
-      message: "Team updated successfully",
-      team: {
-        id: team._id,
-        name: team.name,
-        username: team.username,
-        score: team.score,
-      },
+      if (password !== undefined && password !== "") {
+        if (!validPassword(password)) {
+          return NextResponse.json({ message: "Use at least 12 characters and at most 72 bytes" }, { status: 400 })
+        }
+        team.password = await bcrypt.hash(password, 12)
+        team.sessionVersion = (team.sessionVersion ?? 0) + 1
+      }
+      if (score !== undefined) team.score = score
+
+      await team.save()
+
+      // If name was changed, update flag ownership
+      if (name !== undefined && name !== oldName) {
+        await Flag.updateMany({ owner: oldName }, { owner: name })
+        await Flag.updateMany({ "submissions.team": oldName },
+          { $set: { "submissions.$[entry].team": name } }, { arrayFilters: [{ "entry.team": oldName }] })
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: "Team updated successfully",
+        team: {
+          id: team._id,
+          name: team.name,
+          username: team.username,
+          score: team.score,
+        },
+      })
     })
   } catch (error) {
     console.error("Update team error:", error)
@@ -111,6 +123,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const account = await currentAccount("admin")
     if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
+    }
+    if ((await currentMatch()).matchId) {
+      return NextResponse.json({ message: "Roster and flag records are locked after provisioning" }, { status: 409 })
     }
 
     const { id } = await params

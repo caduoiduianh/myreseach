@@ -32,7 +32,7 @@ export default function AdminTeamsPage() {
     username: "",
     password: "",
     score: 0,
-    flagsCount: 5,
+    flagsCount: 3,
   })
   const [alert, setAlert] = useState<{
     show: boolean
@@ -127,7 +127,7 @@ export default function AdminTeamsPage() {
           username: "",
           password: "",
           score: 0,
-          flagsCount: 5,
+          flagsCount: 3,
         })
         setShowAddForm(false)
         fetchTeams()
@@ -164,7 +164,7 @@ export default function AdminTeamsPage() {
           name: formData.name,
           username: formData.username,
           password: formData.password,
-          score: formData.score,
+          score: formData.score === editingTeam.score ? undefined : formData.score,
         }),
       })
 
@@ -183,7 +183,7 @@ export default function AdminTeamsPage() {
           username: "",
           password: "",
           score: 0,
-          flagsCount: 5,
+          flagsCount: 3,
         })
         fetchTeams()
       } else {
@@ -264,7 +264,7 @@ export default function AdminTeamsPage() {
       username: "",
       password: "",
       score: 0,
-      flagsCount: 5,
+      flagsCount: 3,
     })
   }
 
@@ -301,7 +301,7 @@ export default function AdminTeamsPage() {
                     username: "",
                     password: "",
                     score: 0,
-                    flagsCount: 5,
+                    flagsCount: 3,
                   })
                 }}
                 className={showAddForm ? "bg-gray-700" : "bg-purple-600 hover:bg-purple-700"}
@@ -359,7 +359,8 @@ export default function AdminTeamsPage() {
                         name="username"
                         value={formData.username}
                         onChange={handleInputChange}
-                        placeholder="Enter login username"
+                        readOnly={Boolean(editingTeam)}
+                        placeholder="Assigned machine login, e.g. team1"
                         required
                         className="bg-gray-700 border-gray-600 text-white"
                       />
@@ -403,8 +404,7 @@ export default function AdminTeamsPage() {
                           id="flagsCount"
                           name="flagsCount"
                           type="number"
-                          min="1"
-                          max="20"
+                          readOnly
                           value={formData.flagsCount}
                           onChange={handleInputChange}
                           className="bg-gray-700 border-gray-600 text-white"

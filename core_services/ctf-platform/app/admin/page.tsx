@@ -1,5 +1,6 @@
 "use client"
 
+import { MatchClock } from "@/components/match-clock"
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { AdminSidebar } from "@/components/admin/sidebar"
@@ -100,6 +101,7 @@ export default function AdminDashboard() {
 
       <div className="md:pl-64 flex flex-col flex-1">
         <main className="flex-1 p-6">
+          <MatchClock admin />
           <div className="mb-6">
             <h1 className="text-3xl font-bold text-purple-400">Admin Dashboard</h1>
             <p className="text-gray-400 mt-1">Overview of the Attack and Defense CTF Platform</p>

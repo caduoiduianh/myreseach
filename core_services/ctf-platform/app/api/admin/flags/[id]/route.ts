@@ -1,3 +1,4 @@
+import { currentMatch } from "@/lib/match"
 import { NextResponse } from "next/server"
 import { currentAccount } from "@/lib/session"
 import connectToDatabase from "@/lib/mongodb"
@@ -42,6 +43,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const account = await currentAccount("admin")
     if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
+    }
+    if ((await currentMatch()).matchId) {
+      return NextResponse.json({ message: "Roster and flag records are locked after provisioning" }, { status: 409 })
     }
 
     const { id } = await params
@@ -110,6 +114,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const account = await currentAccount("admin")
     if (!account) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
+    }
+    if ((await currentMatch()).matchId) {
+      return NextResponse.json({ message: "Roster and flag records are locked after provisioning" }, { status: 409 })
     }
 
     const { id } = await params

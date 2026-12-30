@@ -1,5 +1,6 @@
 "use client"
 
+import { MatchClock } from "@/components/match-clock"
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -118,6 +119,7 @@ export default function ScoreboardPage() {
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-8">
+          <MatchClock />
         <div className="max-w-5xl mx-auto">
           <div className="flex justify-between items-center mb-8">
             <Button
@@ -144,7 +146,7 @@ export default function ScoreboardPage() {
               <div className="flex justify-between items-center">
                   <div>
                       <CardTitle className="text-2xl flex items-center gap-2">
-                        <Trophy className="h-6 w-6 text-yellow-500" /> Live Scoreboard
+                        <Trophy className="h-6 w-6 text-yellow-500" /> Scoreboard
                       </CardTitle>
                       <CardDescription className="text-gray-400 mt-1">
                         {lastUpdated ? `Last synced: ${lastUpdated.toLocaleTimeString()}` : "Loading data..."}

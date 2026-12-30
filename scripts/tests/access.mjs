@@ -18,14 +18,14 @@ async function api(path, status, { cookie = "", body, method = body ? "POST" : "
   checks++
   const value = res.headers.get("set-cookie") ?? ""
   const text = await res.text()
-  return { cookie: value.split(";")[0], value, data: text.startsWith("{") ? JSON.parse(text) : null }
+  return { cookie: value.split(";")[0], value, data: (text.startsWith("{") || text.startsWith("[")) ? JSON.parse(text) : null }
 }
 const bot = { "x-admin-token": process.env.ADMIN_SECRET_KEY }
 const admin = await api("admin/login", 200, { body: { username: "admin", password: process.env.TEST_PW } })
 assert.match(admin.value, /HttpOnly/i)
 assert.match(admin.value, /SameSite=Strict/i)
 const teams = [1, 2].map(i => ({ username: "team" + i, name: "Squad" + i, password: randomUUID() }))
-await api("admin/initialize", 200, { cookie: admin.cookie, body: { teams } })
+await api("admin/initialize", 200, { cookie: admin.cookie, body: { teams: [...teams].reverse() } })
 const first = await api("login", 200, { body: teams[0] })
 const other = await api("login", 200, { body: teams[0] })
 assert.ok(first.cookie !== other.cookie)
@@ -48,7 +48,19 @@ for (const path of ["internal/teams", "internal/update-flag", "internal/update-s
   const method = path.endsWith("teams") ? "GET" : "POST"
   for (const cookie of ["", first.cookie, admin.cookie]) await api(path, 401, { cookie, method })
 }
-await api("internal/teams", 200, { headers: bot })
+const roster = async () => (await api("internal/teams", 200, { headers: bot })).data
+const lineup = await roster()
+assert.deepEqual(lineup.map(t => [t.infraId, t.name]), [[1, "Squad1"], [2, "Squad2"]])
+assert.equal(lineup[1].teamId, list[1]._id)
+for (const bad of [[teams[0]], [teams[0], { ...teams[1], username: "team3" }],
+                   [teams[0], { ...teams[1], flags: [randomUUID()] }]]) {
+  await api("admin/initialize", 400, { cookie: admin.cookie, body: { teams: bad } })
+}
+assert.deepEqual(await roster(), lineup)
+await api(target, 400, { ...admin, method: "PUT", body: { username: "team3" } })
+teams[1].name = "Alpha"
+await api("admin/teams/" + lineup[1].teamId, 200, { ...admin, method: "PUT", body: { name: teams[1].name } })
+assert.deepEqual(await roster(), [lineup[0], { ...lineup[1], name: "Alpha" }])
 await api("admin/create-admin", 410, { method: "POST" })
 await api("admin/initialize", 401, { ...team, body: { teams } })
 await api("admin/initialize", 400, { cookie: admin.cookie, body: { teams: [teams[0], teams[0]] } })
@@ -64,21 +76,110 @@ await api("restart", 400, { ...team, body: { service: "other" } })
 await api("restart", 202, { ...team, body })
 await api("restart", 429, { ...team, body })
 assert.deepEqual(readdirSync("/app/signals"), ["team1_web"])
-const flags = [randomUUID(), randomUUID(), randomUUID()]
-await api("internal/update-flag", 200, { headers: bot, body: { teamId: teams[1].name, flags } })
-const statusBody = { teamId: teams[1].name, tick: Math.floor(Date.now() / 30000),
+const teamIds = lineup.map(t => t.teamId)
+const rotate = async (round, status = 200) => (await api("internal/update-flag", status, {
+  headers: bot, body: { action: "prepare", teamIds, round },
+})).data.rows
+const verify = async (round, files) => (await api("internal/update-flag", 200, {
+  headers: bot, body: { action: "verify", teamIds, round, files },
+})).data
+await api("internal/update-flag", 409, { headers: bot, body: { action: "prepare", round: 0, teamIds: [...teamIds].reverse() } })
+await api("internal/update-flag", 400, { headers: bot, body: { teamIds } })
+await rotate(1, 409)
+const rows = await rotate(0)
+assert.deepEqual(await rotate(0), rows)
+const files = rows.map(t => t.flags)
+const flags = files[1]
+assert.equal(new Set(files.flat()).size, 6)
+const wrong = structuredClone(files)
+wrong[1][1] = randomUUID()
+assert.deepEqual((await verify(0, wrong)).errors, [{ infraId: 2, services: ["crypto"] }])
+await api("admin/match", 401, team)
+assert.equal((await api("admin/match", 200, admin)).data.errors[0].infraId, 2)
+await api("internal/ready", 409, { headers: bot, body: { teamIds } })
+assert.equal((await verify(0, files)).success, true)
+const statusBody = { ...lineup[1], tick: 0,
   services: { web: true, crypto: true, reverse: true } }
+const match = async () => (await api("match", 200)).data
+const control = async (action, status = 200) =>
+  (await api("admin/match", status, { ...admin, body: { action } })).data
+async function blocked() {
+  await api("submit-flag", 409, { ...team, body: { flag: flags[0] } })
+  await api("internal/update-status", 409, { headers: bot, body: statusBody })
+  await api(target, 409, { ...admin, method: "PUT", body: { score: 10 } })
+}
+assert.equal((await match()).phase, "waiting")
+await blocked()
+for (const credentials of [{}, team, { headers: bot }]) {
+  await api("admin/match", 401, { ...credentials, body: { action: "start" } })
+}
+await control("resume", 409)
+await control("start", 409)
+await api("internal/ready", 401, { ...team, body: { teamIds } })
+await api("internal/ready", 409, { headers: bot, body: { teamIds: [...teamIds].reverse() } })
+await api("internal/ready", 200, { headers: bot, body: { teamIds } })
+assert.equal((await match()).ready, true)
+assert.equal((await control("start")).phase, "running")
+await control("start", 409)
+await api("internal/update-status", 409, { headers: bot, body: { ...statusBody, tick: 1 } })
+const paused = await control("pause")
+await blocked()
+assert.equal((await match()).elapsedMs, paused.elapsedMs)
+assert.equal((await control("resume")).elapsedMs >= paused.elapsedMs, true)
 const retries = await Promise.all(Array.from({ length: 4 }, () =>
   api("internal/update-status", 200, { headers: bot, body: statusBody })))
 assert.equal(retries.filter(r => r.data.applied).length, 1)
 assert.equal(retries.reduce((sum, r) => sum + r.data.scoreChange, 0), 30)
-await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, teamId: "absent" } })
+await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, infraId: 1 } })
+await api("internal/update-status", 404, { headers: bot, body: { ...statusBody, teamId: "0".repeat(24) } })
 await api("internal/update-status", 400, { headers: bot, body: { ...statusBody, services: {} } })
+await verify(0, wrong)
+await api("submit-flag", 409, { ...team, body: { flag: flags[1] } })
+await verify(0, files)
+const before = (await api("scoreboard", 200)).data
+const stats = (await api("submission-stats", 200)).data
+assert.equal((await control("freeze")).frozen, true)
 await Promise.all(flags.map(flag => api("submit-flag", 200, { ...team, body: { flag } })))
 await api("submit-flag", 400, { ...team, body: { flag: flags[0] } })
+assert.deepEqual((await api("scoreboard", 200)).data, before)
+assert.deepEqual((await api("submission-stats", 200)).data, stats)
+assert.equal((await api("check-auth", 200, team)).data.score, 600)
+assert.equal((await control("unfreeze")).frozen, false)
+assert.notDeepEqual((await api("submission-stats", 200)).data, stats)
+// Advance only the disposable database clock to the next round.
+execFileSync("mongosh", ["--quiet", "--nodb", "--eval", `
+connect(process.env.MONGODB_URI).matches.updateOne({_id:"current"}, {$inc:{elapsedMs:60000}})
+`], { stdio: "ignore" })
+await rotate(0, 409)
+await api("submit-flag", 400, { ...team, body: { flag: files[0][0] } })
+const next = await rotate(1)
+await api("submit-flag", 409, { ...team, body: { flag: next[1].flags[0] } })
+assert.equal((await verify(1, next.map(t => t.flags))).success, true)
+assert.deepEqual(await rotate(1), next)
+assert.equal((await api("check-auth", 200, team)).data.submittedFlags.length, 3)
+await api("submit-flag", 200, { ...team, body: { flag: next[1].flags[0] } })
+assert.deepEqual(await rotate(1), next)
+await api("submit-flag", 400, { ...team, body: { flag: next[1].flags[0] } })
+const submitted = (await api("check-auth", 200, team)).data.submittedFlags
+assert.deepEqual(submitted.map(f => f.round).sort(), [0, 0, 0, 1])
+assert.equal((await api("submission-stats", 200)).data.stats.find(t => t.team === teams[0].name).submitted, 4)
+const history = (await api("admin/flags", 200, admin)).data.flags
+assert.equal(history.length, 12)
+assert.equal(new Set(history.map(f => f.matchId)).size, 1)
+assert.equal(new Set(history.map(f => [f.teamId, f.service, f.round].join("/"))).size, 12)
+assert.ok(history.every(f => f.expiresAtMs === (f.round + 1) * 60000))
+await api("admin/flags/" + history[0]._id, 409, { ...admin, method: "DELETE" })
+await control("freeze")
+await control("pause")
+const ended = await control("end")
+assert.equal(ended.phase, "ended")
+assert.equal(ended.frozen, false)
+await blocked()
+await control("resume", 409)
+await control("start", 409)
 const scores = (await api("scoreboard", 200)).data.scores
-assert.equal(scores.find(t => t.team === teams[0].name).score, 600)
-assert.equal(scores.find(t => t.team === teams[1].name).score, -120)
+assert.equal(scores.find(t => t.team === teams[0].name).score, 800)
+assert.equal(scores.find(t => t.team === teams[1].name).score, -170)
 await api("logout", 200, { ...team, method: "POST" })
 await api("check-auth", 401, team)
 await api("check-auth", 200, other)
@@ -86,6 +187,11 @@ await api(target, 200, { cookie: admin.cookie, method: "PUT", body: { password: 
 await api("check-auth", 401, other)
 await api("login", 401, { body: teams[0] })
 await api("login", 200, { body: teams[1] })
+await api(target, 409, { ...admin, method: "DELETE" })
+await api("admin/initialize", 200, { ...admin, body: { teams } })
+const newLineup = await roster()
+await api("admin/teams/" + newLineup[0].teamId, 200, { ...admin, method: "DELETE" })
+await api("internal/teams", 409, { headers: bot })
 execFileSync("mongosh", ["--quiet", "--nodb", "--eval", `
 const lab = connect(process.env.MONGODB_URI)
 if (!lab.teams.find().toArray().every(t=>t.password.startsWith("$2"))) quit(1)
