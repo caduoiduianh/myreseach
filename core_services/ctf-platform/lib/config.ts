@@ -52,6 +52,10 @@ export function formatInterval(ms: number): string {
 // Helper function to validate configuration values
 export function validateConfig(config: Partial<typeof CONFIG>): { valid: boolean; errors: string[] } {
   const errors: string[] = []
+  if (!config || typeof config !== "object" || Array.isArray(config) ||
+      Object.entries(config).some(([key, value]) => !Object.prototype.hasOwnProperty.call(CONFIG, key) || !Number.isSafeInteger(value))) {
+    return { valid: false, errors: ["Use integer values for supported settings"] }
+  }
 
   if (config.SELF_FLAG_POINTS !== undefined && (config.SELF_FLAG_POINTS < 0 || config.SELF_FLAG_POINTS > 1000)) {
     errors.push("Self flag points must be between 0 and 1000")

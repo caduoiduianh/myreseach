@@ -1,3 +1,4 @@
+import { getCurrentConfig } from "@/lib/config"
 import { currentAccount } from "@/lib/session"
 import { clock, currentMatch, matches, transition } from "@/lib/match"
 import { scores, stats } from "@/lib/standings"
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
       if (!inSync(state, 0) || !ready || !teams || teams.length !== ids?.length || teams.some((t, i) => t.teamId !== ids[i])) {
         return Response.json({ message: "Run game-start and wait for the controller to verify all teams" }, { status: 409 })
       }
+      state.settings ??= getCurrentConfig()
       delete state.ready
       state.phase = "running"
     } else if (action === "pause" && phase === "running") {

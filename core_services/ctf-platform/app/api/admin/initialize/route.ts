@@ -74,7 +74,9 @@ export async function POST(request: Request) {
       if (state.phase === "running" || state.phase === "paused") {
         return Response.json({ message: "End the current match first" }, { status: 409 })
       }
-      await (await matches()).deleteOne({ _id: "current" })
+      const db = await matches()
+      await db.replaceOne({ _id: "current" }, { phase: "waiting", since: 0, elapsedMs: 0,
+        ...(state.settings ? { settings: state.settings } : {}) }, { upsert: true })
       // First, clear any existing data
       await Team.deleteMany({})
       await Flag.deleteMany({})

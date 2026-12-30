@@ -43,12 +43,29 @@ def flag_files(slot):
 def check_service(slot, service):
     host = f"team{slot}_{service}"
     try:
+        address = socket.gethostbyname(host)
+    except socket.gaierror:
+        # Docker DNS failures are not evidence of a failed team service.
+        return None
+    try:
         if service == "web":
-            with requests.get(f"http://{host}:8000", timeout=3, allow_redirects=False, stream=True) as response:
-                return response.status_code == 200
+            with requests.get(f"http://{address}:8000", timeout=2, allow_redirects=False, stream=True) as response:
+                return response.status_code == 200 and b"<form" in response.raw.read(4096)
         port = 1337 if service == "reverse" else 9003
-        with socket.create_connection((host, port), timeout=3) as connection:
-            return service == "crypto" or b"Welcome!" in connection.recv(1024)
+        with socket.create_connection((address, port), timeout=2) as connection:
+            expected = b"Option:" if service == "crypto" else b"Your password:"
+            data = b""
+            deadline = time.monotonic() + 2
+            while expected not in data and len(data) < 2048:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                connection.settimeout(remaining)
+                chunk = connection.recv(512)
+                if not chunk:
+                    return False
+                data += chunk
+            return expected in data and (b"Secure Service" if service == "crypto" else b"Welcome!") in data
     except (OSError, requests.RequestException):
         return False
 
@@ -117,17 +134,33 @@ def update_flags(teams, round_no):
 
 
 def run_checks(teams, tick):
-    for team in teams:
-        status = {key: check_service(team["infraId"], key) for key in SERVICES}
-        print(f"Machine {team['infraId']} | {status}")
-        response = requests.post(f"{SCOREBOARD_API}/update-status",
-                                 json={**team, "services": status, "tick": tick},
-                                 headers=HEADERS, timeout=5)
-        if response.status_code == 409:
-            # A pause, end or tick boundary interrupted this pass.
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=15) as probes:
+        jobs = [(team, {key: probes.submit(check_service, team["infraId"], key) for key in SERVICES})
+                for team in teams]
+        reports = [(team, {key: task.result() for key, task in tasks.items()}) for team, tasks in jobs]
+
+    def send(report):
+        team, status = report
+        if None in status.values():
+            print(f"Infrastructure error on machine {team['infraId']}. Skipping SLA.")
+            return True
+        try:
+            response = requests.post(f"{SCOREBOARD_API}/update-status",
+                                     json={**team, "services": status, "tick": tick},
+                                     headers=HEADERS, timeout=2)
+            if response.status_code == 409:
+                return False
+            response.raise_for_status()
+            return True
+        except requests.RequestException:
+            print(f"Report failed for machine {team['infraId']}. Retrying within this tick.")
             return False
-        response.raise_for_status()
-    return True
+
+    with ThreadPoolExecutor(max_workers=5) as writers:
+        results = list(writers.map(send, reports))
+    print(f"SLA {tick} completed in {time.monotonic() - started:.3f}s")
+    return all(results)
 
 
 def match_clock():

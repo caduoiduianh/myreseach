@@ -1,3 +1,4 @@
+import { rules } from "@/lib/rules"
 import { balances, record } from "@/lib/ledger"
 import { clock, closed, withMatch } from "@/lib/match"
 import { assignedTeam } from "@/lib/roster"
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
     if (tick !== clock(state).tick) {
       return Response.json({ error: "Stale SLA tick" }, { status: 409 })
     }
-    const change = servicesList.reduce((sum, key) => sum + (services[key] ? 10 : -50), 0)
+    const change = servicesList.reduce((sum, key) => sum + (services[key] ? rules.slaUp : rules.slaDown), 0)
     if (!state.matchId || !await Team.exists(identity)) return Response.json({ error: "Unknown team" }, { status: 404 })
     const updated = await record({ _id: state.matchId + ":sla:" + teamId + ":" + tick,
       matchId: state.matchId, teamId, tick, services, points: change, at: new Date(), kind: "sla" })

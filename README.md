@@ -315,3 +315,9 @@ Sau lần cấp đầu, không thêm hoặc xóa đội và không sửa hay xó
 Mỗi lượt nộp được lưu cùng điểm cộng, điểm trừ và ID hai đội trong một thao tác MongoDB. SLA, điểm thụ động và điều chỉnh của quản trị viên nằm trong bộ sưu tập `scoreEvents`. Trường cũ `teams.score` không còn dùng để tính điểm. Sau khởi động, web dựng lại điểm từ dữ liệu gốc. Giữ một tiến trình web, sao lưu toàn bộ DB và chỉ nâng cấp trước giải mới.
 
 Quản trị viên có thể dùng `GET /api/admin/ledger` để so sánh điểm hiện tại với điểm dựng lại và xem lý do điều chỉnh. Nếu lệch điểm, tạm dừng giải, sao lưu rồi kiểm tra lại sau khi khởi động lại web. Không sửa điểm bằng lệnh DB trực tiếp.
+
+### Luật A&D phiên bản ad-1
+
+Xem `/rules` hoặc `/api/config` để đọc cấu hình. Chỉnh trong lúc Waiting. Mặc định tự nộp được 10 điểm. Nộp flag đội khác được 200 điểm và đội giữ flag mất 50 điểm. Mỗi đội chỉ nộp được một lần cho mỗi flag. Mỗi 30 giây thi đấu, mỗi dịch vụ đạt cộng 10, hỏng trừ 50. Nếu không phân giải được tên máy do DNS, bỏ qua báo cáo của máy đó. Các đội bằng điểm cùng hạng. Điểm thụ động là tùy chọn, mặc định tắt. Khi bật, mỗi flag chưa bị đội khác nộp có thể nhận tối đa một lần trong lượt. Dừng và bật lại lịch thụ động khi khởi động lại web.
+
+Kiểm tra với `python3 scripts/test_drill.py` sau khi cài requests. Bài này mở các dịch vụ mẫu trên loopback và chạy 30 lượt tăng tốc ở từng quy mô, không thay thế thử nghiệm trên mạng giải.

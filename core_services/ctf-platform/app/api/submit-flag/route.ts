@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     return await withMatch(async state => {
       if (state.phase !== "running") return closed()
       // Check rate limit
-      const rateLimit = checkRateLimit(teamName)
+      const rateLimit = checkRateLimit(state.matchId + ":" + account.id, state.settings)
       if (rateLimit.isLimited) {
         return NextResponse.json(
           {
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, message: "Owner unavailable" }, { status: 409 })
       }
       const elapsedMs = clock(state).elapsedMs
-      const config = getCurrentConfig()
+      const config = state.settings ?? getCurrentConfig()
       const reward = self ? config.SELF_FLAG_POINTS : config.ATTACK_POINTS
       const penalty = self ? 0 : config.DEFENSE_PENALTY
       const at = new Date()

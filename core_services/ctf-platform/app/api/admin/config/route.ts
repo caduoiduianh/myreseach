@@ -1,122 +1,38 @@
-import { NextResponse } from "next/server"
 import { currentAccount } from "@/lib/session"
-import { getCurrentConfig, updateConfig, resetConfigToDefaults, validateConfig } from "@/lib/config"
+import { CONFIG, getCurrentConfig, updateConfig, validateConfig } from "@/lib/config"
+import { currentMatch, matches, transition } from "@/lib/match"
+import { rules } from "@/lib/rules"
 import { restartPassivePointsWithNewInterval } from "@/lib/passive-points"
 
-// Get current configuration
+const unauthorized = () => Response.json({ message: "Not authenticated" }, { status: 401 })
+
 export async function GET() {
-  try {
-    // Check if admin is authenticated
-    const account = await currentAccount("admin")
-    if (!account) {
-      return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
-    }
-
-    const config = getCurrentConfig()
-
-    return NextResponse.json({
-      success: true,
-      config,
-    })
-  } catch (error) {
-    console.error("Error getting configuration:", error)
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to get configuration",
-      },
-      { status: 500 },
-    )
-  }
+  if (!await currentAccount("admin")) return unauthorized()
+  const state = await currentMatch()
+  return Response.json({ success: true, config: state.settings ?? getCurrentConfig(), rules })
 }
 
-// Update configuration
+async function save(input: Partial<typeof CONFIG>) {
+  const validation = validateConfig(input)
+  if (!validation.valid) return Response.json({ message: "Invalid configuration", errors: validation.errors }, { status: 400 })
+  return transition(async state => {
+    if (state.phase !== "waiting") return Response.json({ message: "Rules are locked for this match" }, { status: 409 })
+    const previous = state.settings ?? getCurrentConfig()
+    state.settings = { ...previous, ...input }
+    await (await matches()).replaceOne({ _id: "current" }, state, { upsert: true })
+    const config = updateConfig(state.settings)
+    const intervalRestarted = config.PASSIVE_POINTS_INTERVAL !== previous.PASSIVE_POINTS_INTERVAL &&
+      restartPassivePointsWithNewInterval()
+    return Response.json({ success: true, config, intervalRestarted })
+  })
+}
+
 export async function PUT(request: Request) {
-  try {
-    // Check if admin is authenticated
-    const account = await currentAccount("admin")
-    if (!account) {
-      return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
-    }
-
-    const body = await request.json()
-    const { config: newConfig } = body
-
-    // Validate the new configuration
-    const validation = validateConfig(newConfig)
-    if (!validation.valid) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid configuration",
-          errors: validation.errors,
-        },
-        { status: 400 },
-      )
-    }
-
-    // Check if passive points interval is being changed
-    const currentConfig = getCurrentConfig()
-    const intervalChanged =
-      newConfig.PASSIVE_POINTS_INTERVAL && newConfig.PASSIVE_POINTS_INTERVAL !== currentConfig.PASSIVE_POINTS_INTERVAL
-
-    // Update the configuration
-    const updatedConfig = updateConfig(newConfig)
-
-    // If passive points interval changed and the system is running, restart it
-    if (intervalChanged) {
-      const restarted = restartPassivePointsWithNewInterval()
-      if (restarted) {
-        console.log("Passive points system restarted with new interval")
-      }
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: "Configuration updated successfully",
-      config: updatedConfig,
-      intervalRestarted: intervalChanged,
-    })
-  } catch (error) {
-    console.error("Error updating configuration:", error)
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to update configuration",
-      },
-      { status: 500 },
-    )
-  }
+  if (!await currentAccount("admin")) return unauthorized()
+  return save((await request.json().catch(() => null))?.config)
 }
 
-// Reset configuration to defaults
 export async function DELETE() {
-  try {
-    // Check if admin is authenticated
-    const account = await currentAccount("admin")
-    if (!account) {
-      return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
-    }
-
-    const config = resetConfigToDefaults()
-
-    // Restart passive points with default interval if it's running
-    const restarted = restartPassivePointsWithNewInterval()
-
-    return NextResponse.json({
-      success: true,
-      message: "Configuration reset to defaults",
-      config,
-      intervalRestarted: restarted,
-    })
-  } catch (error) {
-    console.error("Error resetting configuration:", error)
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to reset configuration",
-      },
-      { status: 500 },
-    )
-  }
+  if (!await currentAccount("admin")) return unauthorized()
+  return save(CONFIG)
 }

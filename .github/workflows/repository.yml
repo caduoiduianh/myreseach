@@ -11,9 +11,10 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/check_repository.py
       - run: bash -n ctf_manager.sh
-      - run: python3 -m pip install bcrypt
+      - run: python3 -m pip install bcrypt requests
       - run: python3 scripts/test_install.py
       - run: python3 scripts/test_roster.py
+      - run: python3 scripts/test_drill.py
   platform:
     runs-on: ubuntu-latest
     timeout-minutes: 15
