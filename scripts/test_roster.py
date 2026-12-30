@@ -1,5 +1,7 @@
 """Controller checks with simulated services and temporary flag mounts."""
 import os
+import threading
+import time
 from pathlib import Path
 import sys
 import tempfile
@@ -64,6 +66,32 @@ class RosterTest(unittest.TestCase):
         self.assertEqual(rotate.call_count, 2)
         self.assertEqual([call.args[1] for call in checks.call_args_list], [0, 1, 2])
         self.assertFalse(bot.READY.exists())
+
+    def test_bounded_sla_and_infrastructure_failure(self):
+        teams = bot.fetch_teams_config()
+        lock = threading.Lock()
+        running = peak = 0
+
+        def probe(slot, key):
+            nonlocal running, peak
+            with lock:
+                running += 1
+                peak = max(peak, running)
+            time.sleep(0.01)
+            with lock:
+                running -= 1
+            return None if slot == 2 else slot != 3
+
+        self.check.side_effect = probe
+        bot.requests.post.return_value.status_code = 200
+        self.assertTrue(bot.run_checks(teams, 1))
+        self.assertTrue(1 < peak <= 15)
+        self.assertEqual(self.check.call_count, 75)
+        reports = {c.kwargs["json"]["infraId"]: c.kwargs["json"]["services"]
+                   for c in bot.requests.post.call_args_list}
+        self.assertEqual(len(reports), 24)
+        self.assertNotIn(2, reports)
+        self.assertFalse(any(reports[3].values()))
 
     def test_bad_assignments(self):
         for bad in [self.rows[:-1], self.rows[1:] + [self.rows[1]],

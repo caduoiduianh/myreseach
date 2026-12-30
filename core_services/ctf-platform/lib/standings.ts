@@ -1,3 +1,4 @@
+import { rankTeams } from "./rules"
 import { currentMatch } from "./match"
 import { balances } from "./ledger"
 import Team from "@/models/Team"
@@ -7,11 +8,11 @@ export async function scores() {
   const board = await balances()
   const teams = await Team.find({}).select("name").lean()
 
-  return teams.map((team: any) => ({
+  return rankTeams(teams.map((team: any) => ({
     team: team.name,
     score: board.get(String(team._id))?.score ?? 0,
     serviceStatus: board.get(String(team._id))?.serviceStatus ?? { web: false, crypto: false, reverse: false }
-  }))
+  })))
 }
 
 export async function stats() {

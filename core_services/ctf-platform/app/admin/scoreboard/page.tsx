@@ -1,5 +1,6 @@
 "use client"
 
+import { rankTeams } from "@/lib/rules"
 import { useState, useEffect } from "react"
 import { AdminSidebar } from "@/components/admin/sidebar"
 import { Trophy, RefreshCw, Globe, Server, Code, Activity, ChevronDown, ChevronUp, Download, Shield, Swords } from "lucide-react"
@@ -15,6 +16,7 @@ type ServiceStatus = {
 type TeamScore = {
   _id: string
   name: string
+  rank: number
   score: number
   serviceStatus?: ServiceStatus
 }
@@ -30,7 +32,7 @@ export default function ScoreboardPage() {
       if (response.ok) {
         const data = await response.json()
         if (data.success) {
-          const sortedTeams = data.teams.sort((a: TeamScore, b: TeamScore) => b.score - a.score)
+          const sortedTeams = rankTeams<TeamScore>(data.teams)
           setTeams(sortedTeams)
         }
       }
@@ -128,7 +130,7 @@ export default function ScoreboardPage() {
                     }`}
                   >
                     <div className="col-span-1 text-center font-bold text-lg">
-                      {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : <span className="text-gray-500">#{index + 1}</span>}
+                      {team.rank === 1 ? '🥇' : team.rank === 2 ? '🥈' : team.rank === 3 ? '🥉' : <span className="text-gray-500">#{team.rank}</span>}
                     </div>
 
                     <div className="col-span-4 font-bold text-white text-lg flex items-center gap-2">

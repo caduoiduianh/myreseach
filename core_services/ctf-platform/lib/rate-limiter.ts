@@ -11,8 +11,7 @@ const submissionAttempts = new Map<string, { attempts: number; resetTime: Date }
  * @param teamName The name of the team
  * @returns Object with isLimited flag and remaining attempts
  */
-export function checkRateLimit(teamName: string): { isLimited: boolean; remaining: number; resetIn: number } {
-  const config = getCurrentConfig()
+export function checkRateLimit(teamName: string, config = getCurrentConfig()): { isLimited: boolean; remaining: number; resetIn: number } {
   const now = new Date()
   const teamAttempts = submissionAttempts.get(teamName)
 

@@ -1,3 +1,5 @@
+import type { CONFIG } from "./config"
+import { rules } from "./rules"
 import mongoose from "mongoose"
 import connect from "./mongodb"
 
@@ -8,6 +10,7 @@ export type State = {
   elapsedMs: number
   since: number
   matchId?: string
+  settings?: typeof CONFIG
   flagSync?: { round: number, checkedAt: number, errors: { infraId: number, services: string[] }[] }
   ready?: { ids: string[], at: number }
   snapshot?: { scores: unknown[], stats: unknown[] }
@@ -27,7 +30,7 @@ export function clock(state: State, now = Date.now()) {
   const elapsedMs = state.elapsedMs + (state.phase === "running" ? Math.max(0, now - state.since) : 0)
   const ready = state.phase === "waiting" && Boolean(state.ready && now - state.ready.at < 30000)
   return { phase: state.phase, ready, frozen: Boolean(state.snapshot), elapsedMs, serverTime: now,
-    tick: Math.floor(elapsedMs / 30000) }
+    tick: Math.floor(elapsedMs / rules.tickMs) }
 }
 
 // One Next.js process in the lab. Admit concurrent scoring requests, but drain

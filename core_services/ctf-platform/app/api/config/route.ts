@@ -1,14 +1,16 @@
+import { currentMatch } from "@/lib/match"
+import { rules } from "@/lib/rules"
 import { NextResponse } from "next/server"
 import { getCurrentConfig } from "@/lib/config"
 
 // Get current configuration (public endpoint for rules page)
 export async function GET() {
   try {
-    const config = getCurrentConfig()
+    const config = (await currentMatch()).settings ?? getCurrentConfig()
 
     return NextResponse.json({
       success: true,
-      config,
+      config, rules,
     })
   } catch (error) {
     console.error("Error getting configuration:", error)

@@ -61,12 +61,10 @@ export async function awardPassivePoints() {
     // Connect to database
     await connectToDatabase()
 
-    // Get current configuration
-    const config = getCurrentConfig()
-
     return await withMatch(async state => {
       const round = roundAt(state)
       if (!state.matchId || state.phase !== "running" || !inSync(state, round)) return { pointsAwarded: 0, skipped: true }
+      const config = state.settings ?? getCurrentConfig()
       // Get all flags
       const flags = await Flag.find({ matchId: state.matchId, round })
 

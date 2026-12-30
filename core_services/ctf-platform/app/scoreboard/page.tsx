@@ -80,7 +80,7 @@ export default function ScoreboardPage() {
             _id: team._id || team.team,
             team: team.name || team.team,
             score: team.score,
-            rank: index + 1,
+            rank: team.rank ?? index + 1,
             serviceStatus: team.serviceStatus 
           }))
 

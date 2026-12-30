@@ -1,5 +1,6 @@
 "use client"
 
+import { rules } from "@/lib/rules"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -145,7 +146,7 @@ export default function RulesPage() {
                 <ul className="space-y-2 text-gray-300">
                   <li className="flex items-start">
                     <span className="text-green-400 mr-2">•</span>
-                    <span>Each team has their own set of unique flags (hashes).</span>
+                    <span>Rules {rules.version} · Each team has one flag per service for {rules.flagMs / 1000} seconds of active play. Pauses stop expiry.</span>
                   </li>
                   <li className="flex items-start">
                     <span className="text-green-400 mr-2">•</span>
@@ -243,11 +244,11 @@ export default function RulesPage() {
                   </li>
                   <li className="flex items-start">
                     <span className="text-green-400 mr-2">•</span>
-                    <span>Scores are updated in real-time and can be viewed on the scoreboard.</span>
+                    <span>Scores continue during a public freeze. A pause stops scoring. Passive awards are optional and apply at most once per protected flag.</span>
                   </li>
                   <li className="flex items-start">
                     <span className="text-green-400 mr-2">•</span>
-                    <span>In case of a tie, the team that reached the score first wins.</span>
+                    <span>Equal scores share the same rank. Each service earns +{rules.slaUp} when healthy or {rules.slaDown} when down every {rules.tickMs / 1000} seconds.</span>
                   </li>
                 </ul>
               </div>

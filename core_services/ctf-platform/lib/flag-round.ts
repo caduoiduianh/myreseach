@@ -1,7 +1,8 @@
+import { rules } from "./rules"
 import { clock, type State } from "./match"
 
 export const services = ["web", "crypto", "reverse"] as const
-export const lifetime = 60000
+export const lifetime = rules.flagMs
 
 export function roundAt(state: State) {
   return Math.floor(clock(state).elapsedMs / lifetime)
