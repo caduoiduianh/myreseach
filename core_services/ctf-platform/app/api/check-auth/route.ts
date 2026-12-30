@@ -37,8 +37,8 @@ export async function GET(request: Request) {
       {
         matchId: state.matchId, "submissions.teamId": account.id,
       },
-      "value owner service round expiresAtMs",
-    )
+      "value owner service round expiresAtMs -_id",
+    ).lean()
 
     return NextResponse.json({
       authenticated: true,

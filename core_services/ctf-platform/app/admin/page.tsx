@@ -56,11 +56,11 @@ export default function AdminDashboard() {
         const teamsData = await teamsResponse.json()
 
         // Fetch flags
-        const flagsResponse = await fetch("/api/admin/flags")
+        const flagsResponse = await fetch("/api/admin/flags?count=1")
         const flagsData = await flagsResponse.json()
 
         // Fetch chat messages
-        const chatResponse = await fetch("/api/admin/chat")
+        const chatResponse = await fetch("/api/admin/chat?count=1")
         const chatData = await chatResponse.json()
 
         // Fetch passive points status
@@ -74,7 +74,7 @@ export default function AdminDashboard() {
 
         setStats({
           teamCount: teamsData.success ? teamsData.teams.length : 0,
-          flagCount: flagsData.success ? flagsData.flags.length : 0,
+          flagCount: flagsData.success ? flagsData.count : 0,
           messageCount: chatData.success ? chatData.count : 0,
           totalScore,
           passivePointsStatus: {

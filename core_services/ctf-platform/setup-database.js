@@ -109,6 +109,8 @@ platform.createCollection("admins", {
 })
 
 // Create indexes
+platform.flags.createIndex({ matchId: 1, "submissions.teamId": 1 })
+platform.chatmessages.createIndex({ createdAt: -1, _id: -1 })
 platform.teams.createIndex({ name: 1 }, { unique: true })
 platform.teams.createIndex({ username: 1 }, { unique: true })
 platform.flags.createIndex({ value: 1 }, { unique: true })

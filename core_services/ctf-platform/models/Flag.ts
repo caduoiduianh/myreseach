@@ -42,4 +42,6 @@ const FlagSchema = new Schema(
 FlagSchema.index({ matchId: 1, round: 1, teamId: 1, service: 1 },
   { unique: true, partialFilterExpression: { matchId: { $exists: true } } })
 
+FlagSchema.index({ matchId: 1, "submissions.teamId": 1 })
+
 export default mongoose.models.Flag || mongoose.model("Flag", FlagSchema)

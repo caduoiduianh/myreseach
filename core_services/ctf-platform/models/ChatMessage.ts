@@ -21,4 +21,6 @@ const ChatMessageSchema = new Schema(
   },
 )
 
+ChatMessageSchema.index({ createdAt: -1, _id: -1 })
+
 export default mongoose.models.ChatMessage || mongoose.model("ChatMessage", ChatMessageSchema)
