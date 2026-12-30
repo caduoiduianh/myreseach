@@ -189,6 +189,24 @@ assert.equal(new Set(history.map(f => [f.teamId, f.service, f.round].join("/")))
 assert.ok(history.every(f => f.expiresAtMs === (f.round + 1) * 60000))
 await api("admin/flags/" + history[0]._id, 409, { ...admin, method: "DELETE" })
 await api("admin/ledger", 401, team)
+await api("admin/ledger?format=csv", 401, team)
+await api("admin/ledger?format=json", 401)
+await api("admin/ledger?format=html", 400, admin)
+async function exportCheck(mode) {
+  const csv = await fetch(origin + "/api/admin/ledger?format=csv", { headers: { cookie: admin.cookie } })
+  assert.equal(csv.status, 200)
+  assert.match(csv.headers.get("content-disposition"), /attachment/)
+  const contents = await csv.text()
+  assert.equal(contents.trim().split("\r\n").length, 3)
+  assert.ok(contents.includes('"' + mode + '"'))
+  const result = (await api("admin/ledger?format=json", 200, admin)).data
+  assert.equal(result.mode, mode)
+  assert.ok(result.entries.length)
+  for (const secret of [...teams.map(t => t.password), ...flags, process.env.ADMIN_SECRET_KEY]) {
+    assert.ok(!contents.includes(secret) && !JSON.stringify(result).includes(secret))
+  }
+}
+await exportCheck("ad")
 const adjust = (score, previousScore, reason, status) =>
   api(target, status, { ...admin, method: "PUT", body: { score, previousScore, reason } })
 await adjust(803, 800, "", 400)
@@ -262,6 +280,7 @@ await claim(second, proof, 409)
 assert.deepEqual((await api("scoreboard", 200)).data, finalBoard)
 const review = (await api("admin/ledger", 200, admin)).data
 assert.equal(review.entries.length, 4)
+await exportCheck("koth")
 assert.ok(review.teams.every(t => t.score === t.replayed))
 await api("admin/initialize", 200, { ...admin, body: { teams } })
 const newLineup = await roster()

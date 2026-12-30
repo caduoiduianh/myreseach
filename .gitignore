@@ -38,3 +38,7 @@ node_modules/
 /audit/
 /TIEN_DO.md
 /challenge_templates/*/flag.txt
+
+# Cold backup files
+/db.gz
+/files.tar.gz

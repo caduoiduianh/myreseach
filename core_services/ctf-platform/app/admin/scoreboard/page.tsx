@@ -1,5 +1,6 @@
 "use client"
 
+import { HillPanel } from "@/components/hill-panel"
 import { rankTeams } from "@/lib/rules"
 import { useState, useEffect } from "react"
 import { AdminSidebar } from "@/components/admin/sidebar"
@@ -22,6 +23,7 @@ type TeamScore = {
 }
 
 export default function ScoreboardPage() {
+  const [koth, setKoth] = useState(false)
   const [teams, setTeams] = useState<TeamScore[]>([])
   const [loading, setLoading] = useState(true)
   const [expandedTeam, setExpandedTeam] = useState<string | null>(null)
@@ -33,6 +35,7 @@ export default function ScoreboardPage() {
         const data = await response.json()
         if (data.success) {
           const sortedTeams = rankTeams<TeamScore>(data.teams)
+          setKoth(data.mode === "koth")
           setTeams(sortedTeams)
         }
       }
@@ -84,7 +87,12 @@ export default function ScoreboardPage() {
                 </div>
              </div>
 
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+             <div className="mb-4 flex flex-wrap gap-4 text-sm text-teal-300 underline">
+               <a href="/api/admin/ledger">View score history</a>
+               <a href="/api/admin/ledger?format=csv" download>Standings CSV</a>
+               <a href="/api/admin/ledger?format=json" download>Full history JSON</a>
+             </div>
+             {!koth && <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Card className="bg-gray-800 border-gray-700">
                   <CardContent className="p-4 flex items-center justify-between">
                      <div>
@@ -103,10 +111,10 @@ export default function ScoreboardPage() {
                      <Shield className="h-8 w-8 text-green-500/50" />
                   </CardContent>
                 </Card>
-             </div>
+             </div>}
           </div>
 
-          {loading && teams.length === 0 ? (
+          {koth ? <HillPanel admin running={false} player={false} /> : loading && teams.length === 0 ? (
             <div className="text-center py-12">
               <RefreshCw className="h-8 w-8 animate-spin mx-auto text-purple-400 mb-4" />
               <p className="text-gray-400">Loading Metrics...</p>

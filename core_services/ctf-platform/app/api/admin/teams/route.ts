@@ -46,7 +46,7 @@ export async function GET() {
       t.score = row?.score ?? 0
       t.serviceStatus = row?.serviceStatus ?? {}
     }
-    return NextResponse.json({ success: true, teams })
+    return NextResponse.json({ success: true, teams, mode: (await currentMatch()).hills ? "koth" : "ad" })
   } catch (error) {
     console.error("Get teams error:", error)
     return NextResponse.json({ message: "An error occurred fetching teams", success: false }, { status: 500 })
