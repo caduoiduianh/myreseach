@@ -1,0 +1,16 @@
+.git
+.aws
+.agents
+.codex
+**/.env*
+**/secrets
+**/ssh_keys
+**/wireguard
+**/vpn_data
+**/team_data
+**/venv
+**/.venv
+**/node_modules
+**/*.key
+**/*.pem
+audit

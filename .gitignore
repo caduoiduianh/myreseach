@@ -1,0 +1,40 @@
+# Machine-local settings and generated credentials
+.env
+.env.*
+!.env.example
+secrets/
+ssh_keys/
+wireguard/
+vpn_data/
+team_data/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+privatekey-*
+presharedkey-*
+*.conf
+/docker-compose.yml
+/docker-compose-wg.yml
+
+# Dependencies and generated files
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+.next/
+*.tsbuildinfo
+/challenge_templates/reverse/vuln
+*.log
+.DS_Store
+
+# Local agent data, reports and operator notes
+/.aws/
+/.agents/
+/.codex/
+/audit/
+/TIEN_DO.md
+/challenge_templates/*/flag.txt

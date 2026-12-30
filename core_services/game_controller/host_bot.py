@@ -10,7 +10,7 @@ HOST_IP = os.getenv("HOST_IP", "127.0.0.1")
 NUM_TEAMS = int(os.getenv("NUM_TEAMS", 2)) 
 API_BASE = os.getenv("API_URL", "http://ctf_core:3000")
 SCOREBOARD_API = f"{API_BASE}/api/internal"
-ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "secret_key")
+ADMIN_TOKEN = os.environ["ADMIN_SECRET_KEY"]
 
 HEADERS = {
     "Content-type": "application/json",

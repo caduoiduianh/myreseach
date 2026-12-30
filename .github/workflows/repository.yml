@@ -1,0 +1,15 @@
+name: Repository hygiene
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_repository.py
+      - run: bash -n ctf_manager.sh
+      - run: python3 -m pip install bcrypt
+      - run: python3 scripts/test_install.py

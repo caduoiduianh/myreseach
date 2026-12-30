@@ -1,9 +1,9 @@
 import os
 import shutil
 
-# Fetch from .env or use default
-HOST_IP = os.getenv("HOST_IP", "192.168.2.100") 
-NUM_TEAMS = int(os.getenv("NUM_TEAMS", 4)) # Pick a numbers of team to generate team container
+from lab_config import topology
+
+NUM_TEAMS, HOST_IP = topology()
 
 def setup_team_data(team_id):
     base_dir = f"./team_data/team_{team_id}"
@@ -13,9 +13,9 @@ def setup_team_data(team_id):
     tpl_rev = "./challenge_templates/reverse"
     tpl_cry = "./challenge_templates/crypto"
     
-    # Remove old directory if it exists to start fresh
-    if os.path.exists(base_dir):
-        shutil.rmtree(base_dir)
+    if os.path.lexists(base_dir):
+        print(f"[*] Keeping existing data for Team {team_id}")
+        return
 
     # Copy all files from Template to Team directory
     shutil.copytree(tpl_web, f"{base_dir}/web")
@@ -55,7 +55,9 @@ services:
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${{MONGO_ROOT_PASSWORD:?Run init_secrets.py}}
+      MONGO_APP_PASSWORD: ${{MONGO_APP_PASSWORD:?Missing DB password}}
+      ADMIN_PASSWORD_HASH: ${{ADMIN_PASSWORD_HASH:?Missing admin hash}}
     volumes:
       - mongo_data:/data/db
       - ./core_services/ctf-platform/setup-database.js:/docker-entrypoint-initdb.d/setup-database.js:ro
@@ -70,7 +72,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - MONGODB_URI=mongodb://admin:admin@172.25.0.6:27017/ctf-platform?authSource=admin
+      - MONGODB_URI=mongodb://ctf_app:${{MONGO_APP_PASSWORD:?Missing DB password}}@ctf_mongo:27017/ctf-platform?authSource=ctf-platform
+      - ADMIN_SECRET_KEY=${{ADMIN_SECRET_KEY:?Missing controller key}}
     volumes:
       - ./team_data:/app/team_data_mount:ro 
       - /var/run/docker.sock:/var/run/docker.sock
@@ -86,11 +89,10 @@ services:
     container_name: ctf_bot
     environment:
       - API_URL=http://ctf_core:3000
-      - ADMIN_TOKEN=secret_key
+      - ADMIN_SECRET_KEY=${{ADMIN_SECRET_KEY:?Missing controller key}}
       - HOST_IP={HOST_IP}
       - NUM_TEAMS={NUM_TEAMS}
     volumes:
-      - ./core_services/game_controller:/app
       - ./team_data:/challenges
     networks:
       island_net:
@@ -114,7 +116,7 @@ services:
       - "{ssh_port}:2222"
     environment:
       - USER_NAME=team{i}
-      - USER_PASSWORD=password{i}
+      - USER_PASSWORD=${{TEAM_{i}_SSH_PASSWORD:?Missing team SSH password}}
       - PASSWORD_ACCESS=true
     volumes:
       - ./team_data/team_{i}:/config/work  # FIX: Mount to root to view all 3 challenges

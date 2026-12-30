@@ -1,3 +1,5 @@
+> **Chỉ thử nghiệm trong VM lab cô lập.** Nếu đã dùng bản cũ, thu hồi khóa và thay thông tin đăng nhập trên máy chủ trước khi cho người chơi kết nối. Việc cập nhật mã nguồn không thay thông tin đã cấp. Xem hướng dẫn chuyển đổi ở cuối tài liệu.
+
 # Hướng Dẫn Setup Môi Trường AWD CTF Từ A-Z (Dành cho Tester & Report Writer)
 
 Tài liệu này hướng dẫn chi tiết cách dựng máy ảo, cấu hình mạng và triển
@@ -144,13 +146,17 @@ Cài Ubuntu và nhớ:
 
 Sau khi login Ubuntu:
 
-\`\`\`bash sudo dhclient
+```bash
+sudo dhclient
+```
 
 Lệnh này ép hệ thống xin lại IP cho tất cả network adapter.
 
 ## Kiểm tra IP
 
-\`\`\`bash ip a
+```bash
+ip a
+```
 
 Bạn sẽ thấy:
 
@@ -176,165 +182,75 @@ inet 192.168.56.102
 
 # BƯỚC 5: Cài Môi Trường
 
-\`\`\`bash sudo apt update && sudo apt upgrade -y
+```bash
+sudo apt update && sudo apt upgrade -y
+```
 
 Cài package:
 
-\`\`\`bash sudo apt install docker.io docker-compose-v2 python3-pip git
--y
+```bash
+sudo apt install docker.io docker-compose-v2 python3-bcrypt git -y
+```
 
 ## Phân quyền Docker
 
-\`\`\`bash sudo usermod -aG docker \$USER newgrp docker
+```bash
+sudo usermod -aG docker "$USER"
+newgrp docker
+```
 
 ## Clone repository
 
-\`\`\`bash git clone https://github.com/caduoiduianh/myreseach.git
+```bash
+git clone https://github.com/caduoiduianh/myreseach.git
+```
 
 ------------------------------------------------------------------------
 
 # BƯỚC 6: Truy Cập Trạm Điều Khiển
 
-\`\`\`bash cd myreseach
+```bash
+cd myreseach
+```
 
 Cấp quyền chạy:
 
-\`\`\`bash chmod +x ctf_manager.sh
+```bash
+chmod +x ctf_manager.sh
+```
 
 ------------------------------------------------------------------------
 
 # BƯỚC 7: Vận Hành Hệ Thống
 
-## Cấu hình số đội
+## Cài mới trong VM lab
 
-\`\`\`bash nano scripts/build_infra.py
+Cài Docker Compose v2, Python 3 và `python3-bcrypt`. Từ thư mục gốc, thay địa chỉ ví dụ bằng IPv4 của máy lab. Chọn từ 2 đến 25 đội. Kiểm tra trước khi chạy trên VM sạch.
 
-Tìm biến:
+```bash
+python3 scripts/test_install.py
+python3 scripts/init_secrets.py --host 192.168.56.102 --teams 4
+./ctf_manager.sh start
+```
 
-NUM_TEAMS
+Trình tạo chỉ dùng cho lần cài mới. Tệp `.env.example` cho biết tên biến. Không sao chép tệp rỗng thành `.env`. Trình tạo từ chối ghi đè tệp đã có.
 
-Ví dụ:
+| Nơi lưu cục bộ | Công dụng |
+|---|---|
+| `.env` | Mật khẩu DB, token bot, hash quản trị, thông tin SSH riêng của từng đội |
+| `secrets/operator.json` | Mật khẩu ban đầu của tài khoản web `admin` và giao diện VPN |
+| `secrets/teams.json` | Danh sách tài khoản web để nhập vào Initialize cho trận mới |
 
-\`\`\`python NUM_TEAMS = 2
+Giữ các tệp này trong kho lưu trữ bảo mật. Chỉ cấp thông tin của từng đội cho chính đội đó. Không chia sẻ nguyên tệp, log cấu hình hay đầu ra của `docker compose config`. Tài khoản web đội và SSH có mật khẩu riêng.
 
-## Khởi động hạ tầng
+1. Mở cổng 3000 trên mạng lab. Đăng nhập quản trị tại `/admin/login`. **Initialize xóa dữ liệu trận trước**. Chỉ nhập danh sách đội khi tạo trận mới, đúng thứ tự máy và số đội đã cấu hình. Với ba dịch vụ, chọn ba flag mỗi đội.
+2. Giao diện VPN chỉ lắng nghe trên `127.0.0.1:51821` của VM. Dùng đường hầm quản trị nếu cần. Tạo và cấp riêng từng peer.
+3. Kiểm tra trạng thái đội rồi chạy `./ctf_manager.sh game-start`. Theo dõi bằng `./ctf_manager.sh monitor`. Sửa mã trong các thư mục con của `~/work` qua SSH của đội. Kiểm tra lại dịch vụ sau restart.
+4. `game-stop` chỉ dừng bot. `stop` dừng container và giữ dữ liệu. `destroy` có xác nhận và xóa dữ liệu, volume cùng cấu hình VPN. Sao lưu trước. Không dùng destroy để cập nhật phiên bản.
 
-\`\`\`bash ./ctf_manager.sh start
+## Khi đã có hệ thống cũ
 
-Đợi khoảng **1--2 phút**.
-
-Hệ thống sẽ tự:
-
--   tạo container
--   deploy challenge
--   tạo VPN
--   tạo scoreboard
--   setup database
-
-------------------------------------------------------------------------
-
-## Truy cập Scoreboard
-
-http://`<IP_MAY_AO>`{=html}:3000
-
-Ví dụ:
-
-http://192.168.56.102:3000
-
-------------------------------------------------------------------------
-
-## VPN Server
-
-http://`<IP_MAY_AO>`{=html}:51821
-
-Password nếu có:
-
-admin
-
-Tải file:
-
-.conf
-
-Import vào **Wireguard**.
-
-------------------------------------------------------------------------
-
-# Bắt đầu trận đấu
-
-\`\`\`bash ./ctf_manager.sh game-start
-
-Bot sẽ:
-
--   thả flag
--   kiểm tra SLA
--   rotate flag
-
-------------------------------------------------------------------------
-
-# Monitor Log
-
-\`\`\`bash ./ctf_manager.sh monitor
-
-Ví dụ log:
-
-\[+\] Team 1 - Web - UP
-
-→ service sống
-
-\[-\] Team 1 - Reverse - DOWN
-
-→ service chết
-
-\[\*\] Rotated flags for Team 1
-
-→ flag mới được chèn
-
-------------------------------------------------------------------------
-
-# Kịch bản QA / PenTest
-
-## Test VPN
-
-Sau khi bật VPN:
-
-ping 192.168.2.100
-
-------------------------------------------------------------------------
-
-## Test Patch Service
-
-SSH vào container team:
-
-\`\`\`bash ssh team1@`<IP_MAY_AO>`{=html} -p 2201
-
-Password:
-
-ctf
-
-Vào source:
-
-\`\`\`bash cd \~/work
-
-Sửa code thử:
-
-\`\`\`bash nano app.py
-
-Làm crash service → kiểm tra bot báo DOWN.
-
-------------------------------------------------------------------------
-
-# Reset hệ thống
-
-\`\`\`bash ./ctf_manager.sh stop
-
-Lệnh này sẽ:
-
--   stop container
--   remove network
--   clean docker
-
-------------------------------------------------------------------------
-
-# Repository
-
-https://github.com/caduoiduianh/myreseach
+- Ngừng cho người chơi kết nối, sao lưu dữ liệu đội, MongoDB và các tệp cấu hình trong vùng chỉ quản trị viên được đọc. Không đưa bản sao vào Git.
+- Thu hồi SSH key cũ ở các máy đã cấp quyền. Thay khóa máy chủ VPN và từng peer, gỡ cấu hình cũ, cấp lại từng người. Kiểm tra cả máy dự phòng.
+- Dùng VM sạch và volume mới cho bản này. Tạo lại tài khoản, đổi mật khẩu quản trị và DB, cấp lại token bot. MongoDB chỉ chạy script khởi tạo lúc volume trống. Không tái sử dụng volume cũ với thông tin mới hoặc chạy script seed trên DB có dữ liệu.
+- Kiểm tra bản sao phục hồi riêng và xác nhận thông tin cũ không còn đăng nhập được trước khi đưa vào sử dụng. Chưa có công cụ tự động chuyển dữ liệu trận cũ.

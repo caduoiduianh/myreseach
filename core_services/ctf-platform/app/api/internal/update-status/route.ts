@@ -9,8 +9,8 @@ const POINTS_PENALTY = -50;
 export async function POST(req: Request) {
   try {
     const token = req.headers.get("x-admin-token");
-    const validToken = process.env.ADMIN_SECRET_KEY || "secret_key";
-    if (token !== validToken)  {
+    const validToken = process.env.ADMIN_SECRET_KEY;
+    if (!validToken || token !== validToken)  {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

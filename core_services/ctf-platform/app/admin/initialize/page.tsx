@@ -15,12 +15,7 @@ export default function AdminInitializePage() {
   const [isInitializing, setIsInitializing] = useState(false)
   const [isInitialized, setIsInitialized] = useState(false)
   const [initData, setInitData] = useState<any>(null)
-  const [teamsConfig, setTeamsConfig] = useState(`[
-  { "name": "Team1", "username": "team1", "password": "password1" },
-  { "name": "Team2", "username": "team2", "password": "password2" },
-  { "name": "Team3", "username": "team3", "password": "password3" },
-  { "name": "Team4", "username": "team4", "password": "password4" }
-]`)
+  const [teamsConfig, setTeamsConfig] = useState("[]")
   const [flagsPerTeam, setFlagsPerTeam] = useState(5)
   const [alert, setAlert] = useState<{
     show: boolean

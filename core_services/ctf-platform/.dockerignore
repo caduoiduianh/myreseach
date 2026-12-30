@@ -48,3 +48,10 @@ docker-compose*
 
 # Documentation
 README.md
+
+.env*
+**/.env*
+**/ssh_keys
+**/secrets
+**/*.key
+**/*.pem
