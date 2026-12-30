@@ -1,3 +1,6 @@
+import Team from "@/models/Team"
+import { teamCount } from "@/lib/roster"
+import { hillBoard } from "@/lib/hill"
 import { getCurrentConfig } from "@/lib/config"
 import { currentAccount } from "@/lib/session"
 import { clock, currentMatch, matches, transition } from "@/lib/match"
@@ -12,10 +15,16 @@ export async function POST(request: Request) {
     const now = Date.now()
     const { elapsedMs, phase, frozen, ready } = clock(state, now)
     if (action === "start" && phase === "waiting") {
-      const teams = await lineup()
-      const ids = state.ready?.ids
-      if (!inSync(state, 0) || !ready || !teams || teams.length !== ids?.length || teams.some((t, i) => t.teamId !== ids[i])) {
-        return Response.json({ message: "Run game-start and wait for the controller to verify all teams" }, { status: 409 })
+      if (state.hills) {
+        if (teamCount() < 2 || await Team.countDocuments() !== teamCount()) {
+          return Response.json({ message: "Incomplete roster" }, { status: 409 })
+        }
+      } else {
+        const teams = await lineup()
+        const ids = state.ready?.ids
+        if (!inSync(state, 0) || !ready || !teams || teams.length !== ids?.length || teams.some((t, i) => t.teamId !== ids[i])) {
+          return Response.json({ message: "Run game-start and wait for the controller to verify all teams" }, { status: 409 })
+        }
       }
       state.settings ??= getCurrentConfig()
       delete state.ready
@@ -25,7 +34,7 @@ export async function POST(request: Request) {
     } else if (action === "resume" && phase === "paused") {
       state.phase = "running"
     } else if (action === "freeze" && phase === "running" && !frozen) {
-      state.snapshot = { scores: await scores(), stats: await stats() }
+      state.snapshot = state.hills ? { ...await hillBoard(state, elapsedMs), stats: [] } : { scores: await scores(), stats: await stats() }
     } else if (action === "unfreeze" && frozen) {
       delete state.snapshot
     } else if (action === "end" && (phase === "running" || phase === "paused")) {
@@ -38,13 +47,14 @@ export async function POST(request: Request) {
     state.elapsedMs = elapsedMs
     state.since = now
     await (await matches()).replaceOne({ _id: "current" }, state, { upsert: true })
-    return Response.json(clock(state))
+    return Response.json(clock(state, now))
   })
 }
 
 export async function GET() {
   if (!await currentAccount("admin")) return Response.json({ message: "Unauthorized" }, { status: 401 })
   const state = await currentMatch()
+  if (state.hills) return Response.json(clock(state))
   const round = roundAt(state)
   const errors = syncIssues(state, round)
   return Response.json({ ...clock(state), round, errors, ready: clock(state).ready && inSync(state, round) })

@@ -65,7 +65,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     await connectToDatabase()
 
     return await transition(async state => {
-      if (score !== undefined && (state.phase !== "running" || !Number.isSafeInteger(score))) {
+      if (score !== undefined && (state.hills || state.phase !== "running" || !Number.isSafeInteger(score))) {
         return Response.json({ message: "Score changes require a running match and integer points" }, { status: 409 })
       }
       // Find the team

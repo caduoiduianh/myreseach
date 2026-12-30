@@ -19,6 +19,7 @@ export async function POST(request: Request) {
   }
 
   return transition(async state => {
+    if (state.hills) return Response.json({ message: "Not an A&D match" }, { status: 409 })
     if (state.phase === "ended" || round !== roundAt(state)) return conflict("Round changed")
     const teams = await lineup(action !== "verify")
     if (!teams || teams.length !== teamIds.length || teams.some((t, i) => teamIds[i] !== t.teamId)) {

@@ -18,45 +18,32 @@ export async function scores() {
 export async function stats() {
   const teams = await Team.find({}, "name")
 
-  // Get all flags with submissions
   const { matchId } = await currentMatch()
-  const flags = matchId ? await Flag.find({ matchId }).select("teamId submissions.teamId") : []
-
-  // Calculate stats
-  return teams.map((team) => {
-    // Count flags submitted by this team
-    const submittedCount = flags.reduce((count, flag) => {
-      const hasSubmitted = flag.submissions.some((sub: { teamId: string }) => sub.teamId === String(team._id))
-      return hasSubmitted ? count + 1 : count
-    }, 0)
-
-    // Count flags owned by this team
-    const ownedCount = flags.filter((flag) => flag.teamId === String(team._id)).length
-
-    // Count flags owned by this team that were captured by others
-    const capturedCount = flags.reduce((count, flag) => {
-      if (flag.teamId === String(team._id) && flag.submissions.some((sub: { teamId: string }) => sub.teamId !== String(team._id))) {
-        return count + 1
+  const counts = new Map(teams.map(team => [String(team._id), { submitted: 0, owned: 0, captured: 0 }]))
+  let total = 0
+  if (matchId) {
+    const flags = Flag.find({ matchId }).select("teamId submissions.teamId -_id").lean().cursor()
+    for await (const flag of flags) {
+      total++
+      const owner = counts.get(flag.teamId)
+      const players = new Set<string>(flag.submissions.map((s: { teamId: string }) => s.teamId))
+      if (owner) {
+        owner.owned++
+        if (players.size > Number(players.has(flag.teamId))) owner.captured++
       }
-      return count
-    }, 0)
-
-    // Calculate success rate (submitted flags / total flags)
-    const totalFlags = flags.length
-    const successRate = totalFlags > 0 ? Math.round((submittedCount / totalFlags) * 100) : 0
-
-    // Calculate defense rate (uncaptured flags / owned flags)
-    const uncapturedCount = ownedCount - capturedCount
-    const defenseRate = ownedCount > 0 ? Math.round((uncapturedCount / ownedCount) * 100) : 0
-
+      for (const id of players) {
+        const player = counts.get(id)
+        if (player) player.submitted++
+      }
+    }
+  }
+  return teams.map(team => {
+    const { submitted, owned, captured } = counts.get(String(team._id))!
+    const uncaptured = owned - captured
     return {
-      team: team.name,
-      submitted: submittedCount,
-      owned: ownedCount,
-      captured: capturedCount,
-      uncaptured: uncapturedCount,
-      successRate,
-      defenseRate,
+      team: team.name, submitted, owned, captured, uncaptured,
+      successRate: total ? Math.round(submitted / total * 100) : 0,
+      defenseRate: owned ? Math.round(uncaptured / owned * 100) : 0,
     }
   })
 }

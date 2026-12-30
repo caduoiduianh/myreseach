@@ -16,6 +16,7 @@ export default function AdminInitializePage() {
   const [isInitialized, setIsInitialized] = useState(false)
   const [initData, setInitData] = useState<any>(null)
   const [teamsConfig, setTeamsConfig] = useState("[]")
+  const [mode, setMode] = useState("ad")
   const flagsPerTeam = 3
   const [alert, setAlert] = useState<{
     show: boolean
@@ -82,7 +83,7 @@ export default function AdminInitializePage() {
         },
         body: JSON.stringify({
           teams,
-          flagsPerTeam,
+          mode, flagsPerTeam,
         }),
       })
 
@@ -167,6 +168,12 @@ export default function AdminInitializePage() {
               {!isInitialized ? (
                 <div className="space-y-6">
                   <div className="space-y-2">
+                    <Label htmlFor="mode">Game mode</Label>
+                    <select id="mode" value={mode} onChange={e => setMode(e.target.value)}
+                      className="block w-full rounded border border-gray-600 bg-gray-700 p-2 text-white">
+                      <option value="ad">Attack &amp; Defense</option>
+                      <option value="koth">King of the Hill · referee codes</option>
+                    </select>
                     <Label htmlFor="teamsConfig" className="text-gray-300">
                       Teams Configuration (JSON)
                     </Label>
@@ -189,7 +196,7 @@ export default function AdminInitializePage() {
                       id="flagsPerTeam"
                       type="number"
                       readOnly
-                      value={flagsPerTeam}
+                      value={mode === "ad" ? flagsPerTeam : 0}
                       className="bg-gray-700 border-gray-600 text-white"
                     />
                     <p className="text-xs text-gray-400">Number of flags to generate for each team.</p>
@@ -224,7 +231,7 @@ export default function AdminInitializePage() {
                       </div>
                       <div className="flex items-center">
                         <Flag className="h-5 w-5 text-green-400 mr-2" />
-                        <span className="text-gray-300">Flags per team: {flagsPerTeam}</span>
+                        <span className="text-gray-300">Flags per team: {mode === "ad" ? flagsPerTeam : 0}</span>
                       </div>
                     </div>
                   </div>

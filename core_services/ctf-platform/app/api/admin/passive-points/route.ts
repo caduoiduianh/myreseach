@@ -1,3 +1,4 @@
+import { currentMatch } from "@/lib/match"
 import { NextResponse } from "next/server"
 import { currentAccount } from "@/lib/session"
 import {
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "Not authenticated" }, { status: 401 })
     }
 
+    if ((await currentMatch()).hills) return Response.json({ message: "Not an A&D match" }, { status: 409 })
     const body = await request.json()
     const { scheduledStart, scheduledEnd } = body
 

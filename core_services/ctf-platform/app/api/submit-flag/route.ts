@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (typeof flag !== "string" || !flag) return NextResponse.json({ success: false }, { status: 400 })
 
     return await withMatch(async state => {
-      if (state.phase !== "running") return closed()
+      if (state.hills || state.phase !== "running") return closed()
       // Check rate limit
       const rateLimit = checkRateLimit(state.matchId + ":" + account.id, state.settings)
       if (rateLimit.isLimited) {

@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   }
 
   return withMatch(async state => {
-    if (state.phase !== "running") return closed()
+    if (state.hills || state.phase !== "running") return closed()
     if (tick !== clock(state).tick) {
       return Response.json({ error: "Stale SLA tick" }, { status: 409 })
     }

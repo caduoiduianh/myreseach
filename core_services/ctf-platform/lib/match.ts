@@ -1,3 +1,4 @@
+import type { Hill } from "./hill"
 import type { CONFIG } from "./config"
 import { rules } from "./rules"
 import mongoose from "mongoose"
@@ -9,11 +10,12 @@ export type State = {
   phase: Phase
   elapsedMs: number
   since: number
+  hills?: Hill[]
   matchId?: string
   settings?: typeof CONFIG
   flagSync?: { round: number, checkedAt: number, errors: { infraId: number, services: string[] }[] }
   ready?: { ids: string[], at: number }
-  snapshot?: { scores: unknown[], stats: unknown[] }
+  snapshot?: { scores: unknown[], stats: unknown[], targets?: unknown[] }
 }
 
 export async function matches() {
@@ -29,7 +31,7 @@ export async function currentMatch(): Promise<State> {
 export function clock(state: State, now = Date.now()) {
   const elapsedMs = state.elapsedMs + (state.phase === "running" ? Math.max(0, now - state.since) : 0)
   const ready = state.phase === "waiting" && Boolean(state.ready && now - state.ready.at < 30000)
-  return { phase: state.phase, ready, frozen: Boolean(state.snapshot), elapsedMs, serverTime: now,
+  return { mode: state.hills ? "koth" : "ad", phase: state.phase, ready: Boolean(state.hills || ready), frozen: Boolean(state.snapshot), elapsedMs, serverTime: now,
     tick: Math.floor(elapsedMs / rules.tickMs) }
 }
 

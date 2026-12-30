@@ -10,6 +10,7 @@ export async function POST(request: Request) {
   const ids = (await request.json().catch(() => null))?.teamIds
   if (!Array.isArray(ids) || !ids.length) return Response.json({ error: "Invalid roster" }, { status: 400 })
   return transition(async state => {
+    if (state.hills) return Response.json({ message: "Not an A&D match" }, { status: 409 })
     if (state.phase !== "waiting") return Response.json({ waiting: false })
     const teams = await lineup()
     if (!inSync(state, 0) || !teams || teams.length !== ids.length || teams.some((team, i) => team.teamId !== ids[i])) {

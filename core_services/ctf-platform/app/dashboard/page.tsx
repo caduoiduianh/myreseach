@@ -64,6 +64,7 @@ export default function DashboardPage() {
     message: "",
   })
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null)
+  const [koth, setKoth] = useState(false)
   const router = useRouter()
 
   useEffect(() => {
@@ -225,18 +226,17 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-gray-900 text-white flex flex-col">
-      <FlagNotificationSystem />
+      {!koth && <FlagNotificationSystem />}
 
       {alert.show && <AlertDialog type={alert.type} title={alert.title} message={alert.message} onClose={closeAlert} />}
 
       <header className="bg-gray-800 py-4 border-b border-gray-700">
         <div className="container mx-auto px-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-green-400">Attack And Defense CTF Platform</h1>
+          <h1 className="text-2xl font-bold text-green-400">{koth ? "King of the Hill" : "Attack & Defense"}</h1>
           <div className="flex items-center space-x-4">
-            <CountdownTimer running={passivePointsStatus.running} nextRun={passivePointsStatus.nextRun} />
+            {!koth && <CountdownTimer running={passivePointsStatus.running} nextRun={passivePointsStatus.nextRun} />}
             <div className="text-gray-300 ml-4">
-              <span className="font-bold text-green-400">{team}</span> | Score:{" "}
-              <span className="font-bold">{score}</span>
+              <span className="font-bold text-green-400">{team}</span> {!koth && <span> · Score {score}</span>}
             </div>
             <Button size="sm" onClick={handleLogout} className="bg-red-600 hover:bg-red-700 text-white">
               Logout
@@ -246,9 +246,9 @@ export default function DashboardPage() {
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-8">
-          <MatchClock />
+          <MatchClock onMode={setKoth} player />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
+          {!koth && <div className="lg:col-span-2">
             <Card className="bg-gray-800 border-gray-700">
               <CardHeader>
                 <CardTitle className="text-xl text-green-400 flex items-center">
@@ -349,7 +349,7 @@ export default function DashboardPage() {
                 )}
               </CardContent>
             </Card>
-          </div>
+          </div>}
 
           <div>
             <Card className="bg-gray-800 border-gray-700 sticky top-4">
@@ -385,7 +385,7 @@ export default function DashboardPage() {
 
       <footer className="bg-gray-800 py-4 border-t border-gray-700">
         <div className="container mx-auto px-4 text-center text-gray-400">
-          &copy; {new Date().getFullYear()} Attack And Defense CTF Platform
+          &copy; {new Date().getFullYear()} {koth ? "King of the Hill" : "Attack & Defense"}
         </div>
       </footer>
     </div>

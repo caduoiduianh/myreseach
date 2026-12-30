@@ -47,6 +47,7 @@ export default function ScoreboardPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [expandedTeam, setExpandedTeam] = useState<string | null>(null)
 
+  const [koth, setKoth] = useState(false)
   const router = useRouter()
 
   useEffect(() => {
@@ -114,12 +115,12 @@ export default function ScoreboardPage() {
     <div className="min-h-screen bg-gray-900 text-white flex flex-col">
       <header className="bg-gray-800 py-6 border-b border-gray-700">
         <div className="container mx-auto px-4">
-          <h1 className="text-3xl font-bold text-center text-blue-400">Attack And Defense CTF Platform</h1>
+          <h1 className="text-3xl font-bold text-center text-blue-400">{koth ? "King of the Hill" : "Attack & Defense"}</h1>
         </div>
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-8">
-          <MatchClock />
+          <MatchClock onMode={setKoth} />
         <div className="max-w-5xl mx-auto">
           <div className="flex justify-between items-center mb-8">
             <Button
@@ -139,7 +140,7 @@ export default function ScoreboardPage() {
             </div>
           </div>
 
-          <StatsGraph />
+          {!koth && <><StatsGraph />
 
           <Card className="bg-gray-800 border-gray-700 mt-6 shadow-xl">
             <CardHeader className="border-b border-gray-700/50 pb-4">
@@ -242,7 +243,7 @@ export default function ScoreboardPage() {
                 </div>
               )}
             </CardContent>
-          </Card>
+          </Card></>}
         </div>
       </main>
     </div>

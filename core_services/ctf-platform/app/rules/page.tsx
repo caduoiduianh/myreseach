@@ -18,6 +18,7 @@ type ConfigType = {
 }
 
 export default function RulesPage() {
+  const [koth, setKoth] = useState(false)
   const router = useRouter()
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -59,6 +60,7 @@ export default function RulesPage() {
         if (response.ok) {
           const data = await response.json()
           if (data.success) {
+            setKoth(data.rules?.version === "koth-1")
             setConfig(data.config)
           }
         }
@@ -87,7 +89,8 @@ export default function RulesPage() {
       if (response.ok) {
         const data = await response.json()
         if (data.success) {
-          setConfig(data.config)
+          setKoth(data.rules?.version === "koth-1")
+            setConfig(data.config)
         }
       }
     } catch (error) {
@@ -106,7 +109,7 @@ export default function RulesPage() {
     <div className="min-h-screen bg-gray-900 text-white flex flex-col">
       <header className="bg-gray-800 py-6 border-b border-gray-700">
         <div className="container mx-auto px-4 flex justify-between items-center">
-          <h1 className="text-3xl font-bold text-center text-yellow-400">Attack And Defense CTF Platform</h1>
+          <h1 className="text-3xl font-bold text-center text-yellow-400">{koth ? "King of the Hill" : "Attack & Defense"}</h1>
           <Button
             onClick={refreshConfig}
             disabled={configLoading}
@@ -138,7 +141,12 @@ export default function RulesPage() {
                 {configLoading && <span className="ml-2">(Loading current values...)</span>}
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-8">
+            {koth ? <CardContent className="space-y-3 text-gray-200">
+              <p>koth-1 · Three hills start neutral. A referee issues one single-use proof per hill after checking control.</p>
+              <p>Submit the code in your dashboard within 60 seconds of active play. A new code cancels the previous one. The first valid claim wins.</p>
+              <p>Earn one point for each second of control, measured in milliseconds. Multiple hills add together. Equal scores share the same rank.</p>
+              <p>Taking a hill offline ends the hold. It returns neutral. Pauses stop the clock. A public freeze hides changes until unfreeze or end.</p>
+            </CardContent> : <CardContent className="space-y-8">
               <div>
                 <h3 className="text-xl font-semibold mb-3 flex items-center text-blue-400">
                   <Flag className="mr-2 h-5 w-5" /> Flag Submission Rules
@@ -305,14 +313,14 @@ export default function RulesPage() {
                   </li>
                 </ul>
               </div>
-            </CardContent>
+            </CardContent>}
           </Card>
         </div>
       </main>
 
       <footer className="bg-gray-800 py-4 border-t border-gray-700">
         <div className="container mx-auto px-4 text-center text-gray-400">
-          &copy; {new Date().getFullYear()} Attack And Defense CTF Platform
+          &copy; {new Date().getFullYear()} {koth ? "King of the Hill" : "Attack & Defense"}
         </div>
       </footer>
     </div>

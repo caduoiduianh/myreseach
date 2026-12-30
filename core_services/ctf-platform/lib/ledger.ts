@@ -1,6 +1,7 @@
 import mongoose from "mongoose"
 import Flag from "@/models/Flag"
-import { currentMatch } from "./match"
+import { intervals } from "./hill"
+import { clock, currentMatch } from "./match"
 
 export type Entry = {
   _id: string
@@ -38,7 +39,7 @@ function apply(board: Board, event: Entry) {
 
 export async function history(matchId: string) {
   const rows = await events().find({ matchId }).toArray()
-  const flags = Flag.find({ matchId, "submissions.0": { $exists: true } }).select("teamId submissions").cursor()
+  const flags = Flag.find({ matchId, "submissions.0": { $exists: true } }).select("teamId submissions").lean().cursor()
   for await (const flag of flags) {
     for (const sub of flag.submissions) {
       if (!Number.isSafeInteger(sub.points) || !Number.isSafeInteger(sub.penalty)) {
@@ -60,7 +61,19 @@ export async function replay(matchId: string) {
 // All writers load the same projection before committing. A process restart
 // rebuilds it from MongoDB. It is never a second durable source of scores.
 export async function balances(id?: string): Promise<Board> {
-  const matchId = id ?? (await currentMatch()).matchId
+  const state = id ? undefined : await currentMatch()
+  if (state?.hills) {
+    const board: Board = new Map()
+    for (const row of intervals(state.hills, clock(state).elapsedMs)) {
+      if (!row.owner) continue
+      const balance = board.get(row.owner) ?? { score: 0, tick: -1 }
+      balance.score += row.heldMs
+      board.set(row.owner, balance)
+    }
+    for (const balance of board.values()) balance.score /= 1000
+    return board
+  }
+  const matchId = id ?? state?.matchId
   if (!matchId) return new Map()
   if (shared.projection?.id !== matchId) shared.projection = { id: matchId, data: replay(matchId) }
   const projection = shared.projection
