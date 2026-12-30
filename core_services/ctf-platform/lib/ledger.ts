@@ -39,7 +39,7 @@ function apply(board: Board, event: Entry) {
 
 export async function history(matchId: string) {
   const rows = await events().find({ matchId }).toArray()
-  const flags = Flag.find({ matchId, "submissions.0": { $exists: true } }).select("teamId submissions").cursor()
+  const flags = Flag.find({ matchId, "submissions.0": { $exists: true } }).select("teamId submissions").lean().cursor()
   for await (const flag of flags) {
     for (const sub of flag.submissions) {
       if (!Number.isSafeInteger(sub.points) || !Number.isSafeInteger(sub.penalty)) {

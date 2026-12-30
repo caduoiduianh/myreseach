@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     state.elapsedMs = elapsedMs
     state.since = now
     await (await matches()).replaceOne({ _id: "current" }, state, { upsert: true })
-    return Response.json(clock(state))
+    return Response.json(clock(state, now))
   })
 }
 
